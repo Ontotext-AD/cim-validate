@@ -491,8 +491,8 @@ Concurrency group `validate-shacl` does not cancel an in-progress batch.
 `.github/workflows/dashboard.yml` rebuilds the dashboard on
 `ubuntu-latest` against the public GraphDB URL in `dashboard-config.json`,
 then copies the generated `index.html` and `dashboard/` into `_site`
-alongside `dashboard.css` and deploys that copy to GitHub Pages on this
-repository (`https://ontotext-ad.github.io/cim-validate/`) via
+alongside `dashboard.css` and `favicon/` and deploys that copy to GitHub
+Pages on this repository (`https://ontotext-ad.github.io/cim-validate/`) via
 `actions/deploy-pages`. It does not rerun SHACL validation. The
 `build-dashboard` job passes repository secrets `GDBUSER` and `GDBPASS`
 into that step only; `deploy-dashboard` does not receive them. On the org
