@@ -95,6 +95,7 @@ jobs:
           cp relicap-ap-shacl-eval/index.html _site/
           cp relicap-ap-shacl-eval/dashboard.css _site/
           cp -R relicap-ap-shacl-eval/dashboard _site/
+          cp -R relicap-ap-shacl-eval/favicon _site/
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3

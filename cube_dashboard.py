@@ -90,6 +90,20 @@ def css_href(from_dir: Path) -> str:
     return f"{rel(from_dir, stylesheet)}?v={version}"
 
 
+def favicon_links(from_dir: Path) -> str:
+    """Depth-relative favicon tags pointing at the committed ``favicon/`` pack."""
+    base = ROOT / "favicon"
+    href = lambda name: esc(rel(from_dir, base / name))
+    return "\n".join([
+        f'<link rel="icon" type="image/png" href="{href("favicon-96x96.png")}" sizes="96x96">',
+        f'<link rel="icon" type="image/svg+xml" href="{href("favicon.svg")}">',
+        f'<link rel="shortcut icon" href="{href("favicon.ico")}">',
+        f'<link rel="apple-touch-icon" sizes="180x180" href="{href("apple-touch-icon.png")}">',
+        f'<link rel="manifest" href="{href("site.webmanifest")}">',
+        '<meta name="theme-color" content="#220F60">',
+    ])
+
+
 TABLE_SCRIPT = """
 <script>
 (function () {
@@ -305,6 +319,7 @@ def shell(title: str, body: str, out_dir: Path) -> str:
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{esc(css_href(out_dir))}">
+{favicon_links(out_dir)}
 </head>
 <body{body_class}>{body}{TABLE_SCRIPT if "<table" in body else ""}{SORT_SCRIPT if "data-rows" in body else ""}</body>
 </html>
