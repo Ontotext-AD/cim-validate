@@ -25,7 +25,8 @@ documentation.
 | Batch orchestration | Bash (`validate-all-and-write-to-gdb.sh`) |
 | Dashboard output | Static HTML + CSS + small inline JavaScript |
 | Styling | `dashboard.css` — Prime/Bootstrap design tokens, Rubik font, gray ground, white cards |
-| Hosting | GitHub Pages. The workflow rebuilds `index.html` + `dashboard/` on the runner and publishes that copy. Those files are git-ignored. |
+| Hosting | GitHub Pages. The workflow rebuilds `index.html` + `dashboard/` on the runner and publishes that copy (plus `dashboard.css` and `favicon/`). Generated pages are git-ignored. |
+| Favicon | Committed `favicon/` pack (SVG/ICO/PNG + web manifest); linked from every page via depth-relative hrefs |
 | External repos | [`entsoe/CGMES-AP`](https://github.com/entsoe/CGMES-AP) and [`entsoe/NC-AP`](https://github.com/entsoe/NC-AP) (SHACL shapes), [`entsoe/relicapgrid`](https://github.com/entsoe/relicapgrid) (instance data) |
 | GraphDB links | Resource explorer + SPARQL presence lookup; GraphDB link omitted when IRI absent |
 
@@ -47,6 +48,7 @@ relicap-ap-shacl-eval/
 ├── collect-results.py            # library: IRI shortening, SHACL index, GitHub/GraphDB links
 ├── collect-timings.py            # library: format_duration()
 ├── dashboard.css                 # shared styles (referenced with relative paths)
+├── favicon/                      # Graphwise favicon pack (linked from every page)
 ├── validation-result-model.ttl   # the shape of what the writer puts in the graph
 ├── index.html                    # landing dashboard (generated, committed)
 └── dashboard/                    # generated drill-down pages (git-ignored; rebuilt on the runner)
@@ -362,6 +364,7 @@ python3 -m http.server 8765 --bind 127.0.0.1
 - Relative links: compute with `rel_href(from_dir, target)` so nested pages resolve
   correctly.
 - CSS href: `css_href(from_dir)` — depth-relative path to root `dashboard.css`.
+- Favicon: `favicon_links(from_dir)` — depth-relative links into committed `favicon/`.
 - Wrap tables in `<div class="table-wrap">` for resize support.
 - **Zero counts render as empty cells**, not `"0"` (`count_cell()`). `SORT_SCRIPT`
   re-renders rows in the browser, so any change to cell rendering must be made
@@ -487,8 +490,8 @@ Concurrency group `validate-shacl` does not cancel an in-progress batch.
 
 `.github/workflows/dashboard.yml` rebuilds the dashboard on the self-hosted
 runner, where the GraphDB history graph is reachable, then copies the generated
-`index.html` and `dashboard/` into `_site` alongside `dashboard.css` and deploys
-that copy to GitHub Pages. It does not rerun SHACL validation. The
+`index.html` and `dashboard/` into `_site` alongside `dashboard.css` and
+`favicon/`, then deploys that copy to GitHub Pages. It does not rerun SHACL validation. The
 `build-dashboard` job passes repository secrets `GDBUSER` and `GDBPASS` into
 that step only; `deploy-dashboard` does not receive them.
 

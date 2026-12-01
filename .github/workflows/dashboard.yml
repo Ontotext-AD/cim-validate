@@ -101,6 +101,7 @@ jobs:
           cp relicap-ap-shacl-eval/index.html _site/
           cp relicap-ap-shacl-eval/dashboard.css _site/
           cp -R relicap-ap-shacl-eval/dashboard _site/
+          cp -R relicap-ap-shacl-eval/favicon _site/
 
       - name: Upload dashboard site
         uses: actions/upload-artifact@v4

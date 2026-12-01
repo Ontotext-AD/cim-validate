@@ -115,6 +115,7 @@ relicap-ap-shacl-eval/
 ├── collect-results.py          # library: IRI shortening, SHACL index, GitHub/GraphDB links
 ├── collect-timings.py          # library: duration formatting
 ├── dashboard.css               # shared styles for the dashboard
+├── favicon/                    # Graphwise favicon pack (SVG/ICO/PNG + manifest)
 ├── validation-result-model.ttl # the shape of what is written into the graph
 ├── index.html                  # dashboard: frontmatter stats + links to family pages
 └── dashboard/
@@ -357,7 +358,7 @@ they read `dashboard-config.json` through `dashboard_config.history_settings()`.
 
 `.github/workflows/dashboard.yml` rebuilds `index.html` and `dashboard/` on the
 runner from the GraphDB history graph and publishes that copy. Those generated
-files are git-ignored. `dashboard.css` is the tracked stylesheet copied alongside
+files are git-ignored. `dashboard.css` and `favicon/` are tracked assets copied alongside
 them.
 
 The `build-dashboard` job passes repository secrets `GDBUSER` and `GDBPASS`
