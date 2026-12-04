@@ -22,6 +22,13 @@ that accumulated before retention existed:
     python3 gdb_history.py
     python3 gdb_history.py --keep-timings 3 --keep-results 1
     python3 gdb_history.py --file Equipment-AP-Con-Simple-SHACL.ttl
+    python3 gdb_history.py --file A-SHACL.ttl --file B-SHACL.ttl
+
+The window is applied **per SHACL file** (``ex:file``): a run of file A never
+removes anything of file B. A partial validation run (one profile or family,
+see ``validate-all-and-write-to-gdb.sh --help``) therefore leaves the latest
+results of every other file untouched, and prunes only the files it
+re-validated by passing them with ``--file``.
 
 Pruning is ordering-driven, so a report with no ``ex:finishedAt`` is never
 selected for deletion: it cannot be placed in the window and is left alone.
@@ -246,16 +253,34 @@ def prune_file(
     )
 
 
+def files_to_prune(only, existing=None) -> list[str]:
+    """SHACL filenames the window is applied to.
+
+    ``only`` is one filename, an iterable of them, or empty. Given names are
+    used as they are (de-duplicated, order kept), so nothing outside the list is
+    ever touched; with none given, ``existing()`` supplies every file in the graph.
+    """
+    if isinstance(only, str):
+        only = [only]
+    names: list[str] = []
+    for name in only or []:
+        if name and name not in names:
+            names.append(name)
+    if names or existing is None:
+        return names
+    return list(existing())
+
+
 def prune_all(
     history: dict,
     keep_timings: int = 2,
     keep_results: int = 1,
     auth_header: str = "",
-    only: str = "",
+    only="",
     verbose: bool = True,
 ) -> int:
-    """Apply the retention window to every SHACL file in the graph."""
-    files = [only] if only else history_files(history)
+    """Apply the retention window to ``only`` (a filename or a list), else to every file in the graph."""
+    files = files_to_prune(only, lambda: history_files(history))
     for number, shacl_file in enumerate(files, 1):
         prune_file(history, shacl_file, keep_timings, keep_results, auth_header)
         if verbose:
@@ -271,7 +296,8 @@ def parse_args() -> argparse.Namespace:
                         help="Runs to keep per SHACL file (default: validation_history.keep_timings)")
     parser.add_argument("--keep-results", type=int, default=0,
                         help="Runs that keep their sh:result nodes (default: validation_history.keep_results)")
-    parser.add_argument("--file", default="", help="Prune only this SHACL filename")
+    parser.add_argument("--file", action="append", default=[], metavar="NAME",
+                        help="Prune only this SHACL filename (repeatable); default: every file in the graph")
     parser.add_argument(
         "--graphdb-repository",
         default="",

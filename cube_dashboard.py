@@ -9,28 +9,43 @@ import json
 import os
 import re
 import shutil
+import sys
 from pathlib import Path
 from urllib.parse import quote
 
 import dashboard_config as dc
+import landing_cards as lc
+import pages_descriptions as pd
 
 ROOT = Path(__file__).resolve().parent
 # Output targets. build() rebinds them from validation_history in
 # dashboard-config.json, so the published location is configured in one place.
 DASH = ROOT / "dashboard"
+# The name of the cube's root scope (the "all" node: title/cube.json), not the breadcrumb label.
+ROOT_NAME = "GraphDB CIM Validate"
+# Label of the first breadcrumb item (links back to the landing page / root).
+BREADCRUMB_ROOT = "Home"
 INDEX = ROOT / "index.html"
 PAGE_SIZE = 1500
-METRICS = ("time_sum", "time_max", "v_count", "dv_count", "w_count", "dw_count", "g_count", "t_count")
-VALIDATION_METRICS = ("v_count", "dv_count", "w_count", "dw_count", "g_count", "t_count")
+METRICS = (
+    "time_sum", "time_max", "v_count", "dv_count", "w_count", "dw_count",
+    "g_count", "nv_count", "t_count",
+)
+VALIDATION_METRICS = (
+    "v_count", "dv_count", "w_count", "dw_count", "g_count", "nv_count", "t_count",
+)
+# Every shape is in exactly one of these four buckets; they add up to t_count.
+SHAPE_BUCKETS = ("dv_count", "dw_count", "g_count", "nv_count")
 EXECUTION_ERROR_TILE_LEVELS = ("global", "repository", "family")
 METRIC_LABEL = {
     "time_sum": "Time total",
     "time_max": "Time max",
-    "v_count":  "Errors",
-    "dv_count": "Distinct errors",
-    "w_count":  "Warnings",
-    "dw_count": "Distinct warnings",
+    "v_count":  "Errors total",
+    "dv_count": "Shapes with errors",
+    "w_count":  "Warnings total",
+    "dw_count": "Shapes with warnings",
     "g_count":  "Good shapes",
+    "nv_count": "Not validated",
     "t_count":  "Total shapes",
     "execution_err": "Validation execution errors",
 }
@@ -38,6 +53,7 @@ ICON = {
     "Violation": '<span class="icon violation" title="sh:Violation">&#10060;</span>',
     "Warning": '<span class="icon warning" title="sh:Warning">&#9888;</span>',
     "Good": '<span class="icon good" title="good shape">&#128994;</span>',
+    "NotValidated": '<span class="icon notvalidated" title="not validated">&#9675;</span>',
 }
 SHAPE_TYPE = re.compile(r"\b(?:a|rdf:type)\s+sh:(PropertyShape|NodeShape)\b")
 SEVERITY = re.compile(r"\bsh:severity\s+sh:(Violation|Warning|Info)\b")
@@ -136,7 +152,7 @@ TABLE_SCRIPT = """
 ROW_COLUMNS = (
     "name", "href", "leaf",
     "time_sum", "time_sum_disp", "time_max", "time_max_disp",
-    "v_count", "dv_count", "w_count", "dw_count", "g_count", "t_count",
+    "v_count", "dv_count", "w_count", "dw_count", "g_count", "nv_count", "t_count",
 )
 
 SORT_SCRIPT = """
@@ -150,11 +166,11 @@ SORT_SCRIPT = """
   var pagers = [].slice.call(document.querySelectorAll("[data-pager]"));
   var baseBody = tbody.innerHTML;
   var basePagers = pagers.map(function (el) { return el.innerHTML; });
-  var COUNTS = ["v_count", "dv_count", "w_count", "dw_count", "g_count", "t_count"];
+  var COUNTS = ["v_count", "dv_count", "w_count", "dw_count", "g_count", "nv_count", "t_count"];
   var COLS = {
     time_sum: [3, 4], time_max: [5, 6],
     v_count: [7, null], dv_count: [8, null], w_count: [9, null],
-    dw_count: [10, null], g_count: [11, null], t_count: [12, null]
+    dw_count: [10, null], g_count: [11, null], nv_count: [12, null], t_count: [13, null]
   };
   var rows = null, pending = false;
 
@@ -240,7 +256,7 @@ SORT_SCRIPT = """
     var pages = Math.max(1, Math.ceil(sorted.length / size));
     var page = Math.min(state.page, pages);
     tbody.innerHTML = sorted.slice((page - 1) * size, page * size).map(rowHtml).join("")
-      || '<tr><td colspan="9">No lower-level records.</td></tr>';
+      || '<tr><td colspan="10">No lower-level records.</td></tr>';
     var nav = "";
     if (pages > 1) {
       var links = [];
@@ -301,6 +317,15 @@ SORT_SCRIPT = """
 """
 
 
+def head_links(out_dir: Path) -> str:
+    """Fonts, stylesheet and favicon tags shared by every page (and ``<!--@head-->``)."""
+    return f"""<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{esc(css_href(out_dir))}">
+{favicon_links(out_dir)}"""
+
+
 def shell(title: str, body: str, out_dir: Path) -> str:
     resolved_dir = out_dir.resolve()
     level_zero_metrics = (DASH / "all").resolve()
@@ -315,11 +340,7 @@ def shell(title: str, body: str, out_dir: Path) -> str:
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{esc(title)}</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{esc(css_href(out_dir))}">
-{favicon_links(out_dir)}
+{head_links(out_dir)}
 </head>
 <body{body_class}>{body}{TABLE_SCRIPT if "<table" in body else ""}{SORT_SCRIPT if "data-rows" in body else ""}</body>
 </html>
@@ -458,12 +479,28 @@ def unique_focus(items: list[dict]) -> list[dict]:
     return answer
 
 
+def run_not_validated(run: dict) -> bool:
+    """True when nothing was validated: the run produced no SHACL report.
+
+    That is a run recorded with ``ex:executionError true`` and the synthetic run
+    of a configured SHACL file with no run in the graph (both carry
+    ``meta.execution_error``; ``build_dashboard_gdb.run_meta()``), or any
+    non-200 run that has no parsed report.
+    """
+    meta = run.get("meta") or {}
+    if meta.get("execution_error"):
+        return True
+    return str(run.get("http_status") or "") not in ("", "200") and meta.get("turtle") is False
+
+
 def make_leaf(run: dict, shape: dict, items: list[dict]) -> dict:
+    not_validated = run_not_validated(run)
+    if not_validated:
+        items = []  # no report: nothing can have been reported against the shape
     violations = [item for item in items if item["severity"] == "Violation"]
     warnings = [item for item in items if item["severity"] == "Warning"]
     has_error = bool(violations)
     has_warning = bool(warnings)
-    duration = run["duration"] if isinstance(run["duration"], (int, float)) else None
     return {
         "id": shape_slug(run["shacl_file"], shape["uri"]),
         "name": shape["label"],
@@ -479,10 +516,14 @@ def make_leaf(run: dict, shape: dict, items: list[dict]) -> dict:
         "dv_count": 1 if has_error else 0,
         "w_count": len(unique_focus(warnings)),
         "dw_count": 1 if has_warning and not has_error else 0,
-        "g_count": 1 if not has_error and not has_warning else 0,
+        "g_count": 1 if not has_error and not has_warning and not not_validated else 0,
+        "nv_count": 1 if not_validated else 0,
         "t_count": 1,
-        "time_sum": duration or 0.0,
-        "time_max": duration,
+        # GraphDB times one validation of a whole SHACL file, not its shapes, so a
+        # shape has no timing of its own. The file's run stays in ``run`` and is
+        # counted once by every aggregate (see aggregate()).
+        "time_sum": None,
+        "time_max": None,
         "http_err": 1 if run["http_status"] not in ("", "200") else 0,
         "truncated": 1 if run["meta"]["truncated"] else 0,
     }
@@ -650,10 +691,15 @@ def build_cube(catalog: dict, runs: list[dict]) -> dict:
         repositories.append(repository)
     return node(
         "all",
-        "All data repositories",
+        ROOT_NAME,
         sorted(repositories, key=lambda item: item["name"].lower()),
         level="global",
     )
+
+
+def bucket_total(scope: dict) -> int:
+    """Shapes counted in a bucket: errors + warnings + good + not validated."""
+    return sum(int(scope.get(key) or 0) for key in SHAPE_BUCKETS)
 
 
 def assert_rollups(parent: dict, path: str = "all") -> None:
@@ -675,8 +721,10 @@ def assert_rollups(parent: dict, path: str = "all") -> None:
     expected_runs = set().union(*(set(child["runs"]) for child in children))
     if not expected_runs.issubset(set(parent["runs"])):
         raise AssertionError(f"{path}: child timing runs are missing from parent")
-    if parent["dv_count"] + parent["dw_count"] + parent["g_count"] != parent["t_count"]:
-        raise AssertionError(f"{path}: distinct error + warning + good != total")
+    if bucket_total(parent) != parent["t_count"]:
+        raise AssertionError(
+            f"{path}: distinct error + warning + good + not validated != total"
+        )
     for child in children:
         assert_rollups(child, f"{path}/{child['id']}")
 
@@ -713,10 +761,65 @@ def metric_href(child: dict, metric: str, out_dir: Path) -> str:
 
 
 def cell(child: dict, metric: str, out_dir: Path) -> str:
+    if metric.startswith("time_") and "children" not in child:
+        return ""  # a shape has no timing of its own (see make_leaf)
     display = metric_value(metric, child.get(metric))
     if not display:
         return ""
     return f'<a href="{esc(metric_href(child, metric, out_dir))}">{esc(display)}</a>'
+
+
+def _tile_href(scope: dict, metric: str, out_dir: Path) -> str:
+    return f"#sort={metric}" if scope.get("children") else rel(out_dir, scope["page"])
+
+
+def _stat_card(label: str, value: str, href: str, column: int, extra: str = "") -> str:
+    """One small card of the landing page's two-row statistics grid.
+
+    ``column`` (1-6) is the theme column it sits in, so row 2 aligns under row 1.
+    """
+    linked = f'<a href="{esc(href)}">{esc(value)}</a>' if value and value != "—" else esc(value)
+    return (
+        f'<div class="stat stat-col-{column}"{extra}><span>{esc(label)}</span>'
+        f"<strong>{linked}</strong></div>"
+    )
+
+
+def summary_cards(scope: dict, out_dir: Path) -> str:
+    """The landing page's statistics as small cards in two aligned rows.
+
+    Columns are themes: 1 time, 2 errors, 3 warnings, 4 not validated (row 1
+    only), 5 execution errors (row 1 only), 6 total shapes / good shapes. Row 1
+    holds the totals (runs, findings, shapes); row 2 the matching distinct-shape
+    or maximum measure. Every card links where the one-block tiles of ``summary_tiles`` do.
+    """
+    def card(metric: str, column: int, label: str | None = None) -> str:
+        return _stat_card(
+            label or METRIC_LABEL[metric],
+            metric_value(metric, scope.get(metric)),
+            _tile_href(scope, metric, out_dir),
+            column,
+        )
+
+    execution = ""
+    if scope.get("level") in EXECUTION_ERROR_TILE_LEVELS:
+        value = metric_value("execution_err", scope.get("execution_err"))
+        href = rel(out_dir, scope["metric_dir"] / "execution_err" / "index.html")
+        execution = _stat_card(METRIC_LABEL["execution_err"], value, href, 5)
+    row1 = "".join((
+        card("time_sum", 1), card("v_count", 2), card("w_count", 3),
+        card("nv_count", 4), execution, card("t_count", 6),
+    ))
+    row2 = "".join((
+        card("time_max", 1), card("dv_count", 2), card("dw_count", 3),
+        card("g_count", 6),
+    ))
+    return (
+        '<div class="stats-panel stats-rows">'
+        f'<div class="stats stats-row stats-row-totals">{row1}</div>'
+        f'<div class="stats stats-row stats-row-shapes">{row2}</div>'
+        "</div>"
+    )
 
 
 def summary_tiles(scope: dict, out_dir: Path) -> str:
@@ -743,6 +846,11 @@ def summary_tiles(scope: dict, out_dir: Path) -> str:
     return f'<div class="stats-panel"><div class="stats">{"".join(tiles)}</div></div>'
 
 
+# Columns of an aggregation table: name, 2 timing, 4 error/warning, good,
+# not validated, total. Also the colspan of its "No lower-level records." row.
+TABLE_COLUMNS = 10
+
+
 def cube_table(scope: dict, children: list[dict], out_dir: Path, first_label: str) -> str:
     rows = []
     for child in children:
@@ -757,6 +865,7 @@ def cube_table(scope: dict, children: list[dict], out_dir: Path, first_label: st
 <td class="num cell">{cell(child, "w_count", out_dir)}</td>
 <td class="num cell">{cell(child, "dw_count", out_dir)}</td>
 <td class="num cell">{cell(child, "g_count", out_dir)}</td>
+<td class="num cell">{cell(child, "nv_count", out_dir)}</td>
 <td class="num cell">{cell(child, "t_count", out_dir)}</td>
 </tr>"""
         )
@@ -776,6 +885,7 @@ def cube_table(scope: dict, children: list[dict], out_dir: Path, first_label: st
 <th class="num group-err sortable" colspan="2" data-sort="v_count">{ICON["Violation"]} Errors</th>
 <th class="num group-warn sortable" colspan="2" data-sort="w_count">{ICON["Warning"]} Warnings</th>
 <th class="num sortable" rowspan="2" data-sort="g_count">{ICON["Good"]} Good</th>
+<th class="num sortable" rowspan="2" data-sort="nv_count">{ICON["NotValidated"]} Not<br>validated</th>
 <th class="num sortable" rowspan="2" data-sort="t_count">Total</th>
 </tr>
 <tr>
@@ -787,20 +897,21 @@ def cube_table(scope: dict, children: list[dict], out_dir: Path, first_label: st
 <th class="num group-warn sortable" data-sort="dw_count">Distinct</th>
 </tr>
 </thead>
-<tbody>{"".join(rows) if rows else '<tr><td colspan="9">No lower-level records.</td></tr>'}</tbody>
+<tbody>{"".join(rows) if rows else f'<tr><td colspan="{TABLE_COLUMNS}">No lower-level records.</td></tr>'}</tbody>
 </table></div>"""
 
 
 def row_payload(child: dict, out_dir: Path) -> list:
     time_max = child.get("time_max")
+    untimed = "children" not in child  # a shape has no timing of its own
     return [
         child["name"],
         rel(out_dir, child["page"]),
         0 if child.get("children") else 1,
         round(float(child.get("time_sum") or 0.0), 6),
-        metric_value("time_sum", child.get("time_sum")),
+        "" if untimed else metric_value("time_sum", child.get("time_sum")),
         round(float(time_max), 6) if isinstance(time_max, (int, float)) else None,
-        metric_value("time_max", time_max),
+        "" if untimed else metric_value("time_max", time_max),
         *(int(child.get(key) or 0) for key in VALIDATION_METRICS),
     ]
 
@@ -872,12 +983,14 @@ def write_execution_error_page(
             f'<td><pre class="execution-error">{esc(run["meta"]["error_text"])}</pre></td>'
             "</tr>"
         )
+    # The root scope has no ancestors: its own crumb is the breadcrumb start.
+    scope_crumb = scope["name"] if breadcrumbs else BREADCRUMB_ROOT
     body = f"""
-<p class="crumb">{crumb(breadcrumbs + [(scope["name"], scope["page"])], path.parent, METRIC_LABEL["execution_err"])}</p>
+<p class="crumb">{crumb(breadcrumbs + [(scope_crumb, scope["page"])], path.parent, METRIC_LABEL["execution_err"])}</p>
 <h1>{esc(scope["name"])} · {esc(METRIC_LABEL["execution_err"])}</h1>
 <p class="meta">{len(runs)} validation runs returned non-empty error text instead of a SHACL validation report.</p>
 <div class="table-wrap"><table>
-<thead><tr><th>Data repository</th><th>Family</th><th>Ontology profile</th><th>SHACL file / response</th><th class="num">HTTP</th><th>Error</th></tr></thead>
+<thead><tr><th>Dataset</th><th>Family</th><th>Ontology profile</th><th>SHACL file / response</th><th class="num">HTTP</th><th>Error</th></tr></thead>
 <tbody>{"".join(rows)}</tbody>
 </table></div>
 """
@@ -889,7 +1002,14 @@ def write_scope_pages(
     breadcrumbs: list[tuple[str, Path]],
     first_label: str,
     meta: str,
+    landing=None,
 ) -> None:
+    """Write a scope's pages.
+
+    ``landing`` — ``(scope, chunk, page_nav, out_dir) -> full HTML document`` —
+    replaces page 1 only (the hand-edited landing page); later pages and the
+    sidecars are written as for every other scope.
+    """
     base = scope["page"]
     out_dir = base.parent
     chunks = [
@@ -899,6 +1019,12 @@ def write_scope_pages(
     for page_number, chunk in enumerate(chunks, 1):
         page_path = base if page_number == 1 else out_dir / f"p{page_number}.html"
         page_nav = pager(len(chunks), page_number)
+        if landing is not None and page_number == 1:
+            page_path.parent.mkdir(parents=True, exist_ok=True)
+            page_path.write_text(
+                landing(scope, chunk, page_nav, page_path.parent), encoding="utf-8"
+            )
+            continue
         base_body = f"""
 <p class="crumb">{crumb(breadcrumbs, page_path.parent, scope["name"])}</p>
 <h1>{esc(scope["name"])}</h1>
@@ -971,6 +1097,7 @@ def write_shape_page(leaf: dict, breadcrumbs: list[tuple[str, Path]]) -> None:
     status = (
         "Distinct error" if leaf["dv_count"]
         else "Distinct warning" if leaf["dw_count"]
+        else "Not validated" if leaf["nv_count"]
         else "Good shape" if leaf["g_count"]
         else "Result-only shape"
     )
@@ -987,13 +1114,21 @@ def write_shape_page(leaf: dict, breadcrumbs: list[tuple[str, Path]]) -> None:
         return f'<div class="stat"><span>{esc(label)}</span><strong>{linked}</strong></div>'
 
     tiles = (
-        leaf_tile("File run time", run["duration_disp"], out)
+        leaf_tile("File run time", run["duration_disp"], out.parent.parent.parent / "index.html")  # the SHACL file page
         + leaf_tile("Errors", leaf["v_count"], violation or out)
         + leaf_tile("Distinct errors", leaf["dv_count"], source)
         + leaf_tile("Warnings", leaf["w_count"], warning or out)
         + leaf_tile("Distinct warnings", leaf["dw_count"], source)
         + leaf_tile("Good shape", leaf["g_count"], source)
+        + leaf_tile("Not validated", leaf["nv_count"], source)
         + leaf_tile("Total shapes", leaf["t_count"], source)
+    )
+    not_validated_note = (
+        '<p class="note">Not validated: the validation run of this shape\'s SHACL file '
+        "produced no SHACL report, so nothing was checked against this shape. "
+        f"HTTP status {esc(run['http_status'] or 'unknown')}.</p>"
+        f'<pre class="execution-error">{esc(run["meta"].get("error_text") or "")}</pre>'
+        if leaf["nv_count"] else ""
     )
     source_label = f'{run["shacl_file"]}:L{leaf["line"]}' if leaf["line"] else run["shacl_file"]
     source_html = f'<a id="evidence" href="{esc(source)}" target="_blank" rel="noopener">{esc(source_label)}</a>'
@@ -1001,10 +1136,11 @@ def write_shape_page(leaf: dict, breadcrumbs: list[tuple[str, Path]]) -> None:
 <p class="crumb">{crumb(breadcrumbs, out_dir, leaf["name"])}</p>
 <h1>{brk(leaf["name"])}</h1>
 <p class="meta">Shape file {source_html} · {esc(leaf["kind"])} · {esc(status)}.<br>
-The SHACL-file run time is repeated as context and is not summed across shape rows.</p>
+GraphDB times a whole SHACL file, not its shapes, so the tile shows that file's run.</p>
+{not_validated_note}
 <div class="stats-panel"><div class="stats">{tiles}</div></div>
 <h2>Grounding</h2>
-<p class="note">The source declaration grounds the distinct/good/total measures.
+<p class="note">The source declaration grounds the distinct/good/not-validated/total measures.
 Error and warning measures open their focus-node evidence pages.</p>
 """
     write(out, f"{leaf['name']} · SHACL shape", body)
@@ -1068,6 +1204,143 @@ def cube_node_json(scope: dict) -> dict:
     return record
 
 
+CUBE_DESCRIPTION = (
+    "SHACL validation results of grid instance data sets (datasets, each a GraphDB repository) "
+    "against the SHACL shapes of the configured profile families, as one tree. Each "
+    "record under 'root' is one scope with its measures; 'children' go one level down. "
+    "Built from the latest recorded validation run of every SHACL file in every "
+    "dataset, not from the page tables. 'page' paths are relative to the site root "
+    "(the folder holding index.html)."
+)
+
+CUBE_LEVELS = {
+    "global": "All datasets (the root).",
+    "repository": "One dataset (a GraphDB repository) holding instance data (e.g. ReliCapGrid).",
+    "family": "One profile family (e.g. CGMES, NCP) validated against that dataset.",
+    "profile": "One ontology profile of the family; groups the SHACL files that constrain it.",
+    "file": "One SHACL file: the unit that is sent to GraphDB for validation and timed.",
+    "shape": "One individual SHACL shape declared in a file (or, when flagged 'declared': "
+             "false, one reported by GraphDB that the file does not declare).",
+}
+
+CUBE_METRICS = {
+    "time_sum": "Seconds of GraphDB validation, summed over the distinct SHACL-file runs "
+                "under this scope (a run shared by several profiles is counted once). "
+                "null on a shape: GraphDB times a file as a whole, not its shapes.",
+    "time_max": "Seconds of the longest single SHACL-file run under this scope. "
+                "null on a shape (see time_sum) and on a scope with no run.",
+    "v_count": "Errors (sh:Violation): distinct focus nodes per shape, summed upward.",
+    "dv_count": "Shapes with errors: shapes with at least one error.",
+    "w_count": "Warnings (sh:Warning): distinct focus nodes per shape, summed upward.",
+    "dw_count": "Shapes with warnings and no error (a shape counts in one bucket; "
+                "error takes precedence).",
+    "g_count": "Good shapes: validated shapes with neither error nor warning.",
+    "nv_count": "Not validated shapes: shapes of a SHACL file whose validation run produced no "
+                "SHACL report (an execution error, or no recorded run), so nothing was checked "
+                "against them. They are never counted as good.",
+    "t_count": "Total shapes. Always dv_count + dw_count + g_count + nv_count.",
+    "execution_err": "Validation runs that ended in an execution error (GraphDB returned no "
+                     "SHACL report) plus configured SHACL files with no recorded run; "
+                     "not present on shapes. The shapes of such a run are counted in "
+                     "nv_count.",
+}
+
+
+def _distinct_run_times(scope: dict) -> tuple[float, float | None]:
+    """Time sum/max recomputed from the distinct runs in the subtree, bottom-up.
+
+    Walks the children instead of trusting ``scope["runs"]`` so it is an
+    independent check of what ``aggregate()`` carried upward.
+    """
+    runs: dict[str, dict] = {}
+
+    def collect_runs(item: dict) -> None:
+        if "run" in item:
+            runs[item["run"]["id"]] = item["run"]
+        for child in item.get("children") or []:
+            collect_runs(child)
+
+    collect_runs(scope)
+    # A SHACL file with no declared shapes has no leaf; its run is only in ``runs``.
+    for run_id, run in (scope.get("runs") or {}).items():
+        runs.setdefault(run_id, run)
+    durations = [
+        float(run["duration"]) for run in runs.values()
+        if isinstance(run.get("duration"), (int, float))
+    ]
+    return sum(durations), (max(durations) if durations else None)
+
+
+def cube_quality_problems(scope: dict, path: str = "all") -> list[str]:
+    """Data-quality invariants of the in-memory cube; an empty list means clean.
+
+    * ``dv + dw + g + nv == t`` at every node (a shape is in exactly one bucket);
+    * every count of a parent equals the sum over its children;
+    * a shape (leaf) has no timing: ``time_sum`` and ``time_max`` are None;
+    * an aggregate's time is the sum / max over its DISTINCT runs, never
+      over shape rows (a run shared by several shapes or profiles counts once).
+    """
+    problems = []
+    children = scope.get("children")
+    if bucket_total(scope) != int(scope.get("t_count") or 0):
+        problems.append(f"{path}: dv+dw+g+nv != t")
+    if children is None:  # a shape leaf
+        for key in ("time_sum", "time_max"):
+            if scope.get(key) is not None:
+                problems.append(f"{path}: shape {key}={scope[key]!r}, expected None")
+        return problems
+    for key in VALIDATION_METRICS:
+        total = sum(int(child.get(key) or 0) for child in children)
+        if children and total != int(scope.get(key) or 0):
+            problems.append(f"{path}: {key}={scope.get(key)}, children sum to {total}")
+    expected_sum, expected_max = _distinct_run_times(scope)
+    if abs(float(scope.get("time_sum") or 0.0) - expected_sum) > 1e-9:
+        problems.append(f"{path}: time_sum={scope.get('time_sum')}, distinct runs sum to {expected_sum}")
+    if scope.get("time_max") != expected_max:
+        problems.append(f"{path}: time_max={scope.get('time_max')}, distinct runs max is {expected_max}")
+    for child in children:
+        problems.extend(cube_quality_problems(child, f"{path}/{child['id']}"))
+    return problems
+
+
+def cube_json_problems(payload: dict) -> list[str]:
+    """Data-quality invariants of a cube.json payload (as written, or as loaded from disk)."""
+    problems = []
+    for key in ("description", "levels", "metrics", "metric_descriptions", "root"):
+        if not payload.get(key):
+            problems.append(f"missing or empty top-level '{key}'")
+    descriptions = payload.get("metric_descriptions") or {}
+    for metric in list(payload.get("metrics") or []) + list(VALIDATION_METRICS) + ["execution_err"]:
+        if not str(descriptions.get(metric) or "").strip():
+            problems.append(f"metric '{metric}' has no description")
+    levels = payload.get("levels") or {}
+
+    def walk(record: dict, path: str) -> None:
+        level = record.get("level")
+        if level not in levels or not str(levels.get(level) or "").strip():
+            problems.append(f"{path}: level {level!r} has no description")
+        if bucket_total(record) != int(record.get("t_count") or 0):
+            problems.append(f"{path}: dv+dw+g+nv != t")
+        children = record.get("children")
+        if children is None:
+            if level != "shape":
+                problems.append(f"{path}: level {level!r} node has no children list")
+            for key in ("time_sum", "time_max"):
+                if record.get(key) is not None:
+                    problems.append(f"{path}: shape {key}={record[key]!r}, expected null")
+            return
+        for key in VALIDATION_METRICS:
+            total = sum(int(child.get(key) or 0) for child in children)
+            if children and total != int(record.get(key) or 0):
+                problems.append(f"{path}: {key}={record.get(key)}, children sum to {total}")
+        for child in children:
+            walk(child, f"{path}/{child['id']}")
+
+    if payload.get("root"):
+        walk(payload["root"], payload["root"]["id"])
+    return problems
+
+
 def write_cube_json(cube: dict) -> Path:
     """The whole cube as one machine-readable artifact.
 
@@ -1077,12 +1350,75 @@ def write_cube_json(cube: dict) -> Path:
     """
     path = DASH / "cube.json"
     payload = {
+        "description": CUBE_DESCRIPTION,
+        "levels": CUBE_LEVELS,
         "metrics": list(METRICS),
+        "metric_descriptions": CUBE_METRICS,
         "shape_page": "<parent page directory>/s/<id>/index.html",
         "root": cube_node_json(cube),
     }
     path.write_text(json.dumps(payload, separators=(",", ":")), encoding="utf-8")
     return path
+
+
+def make_landing(
+    cube: dict,
+    catalog: dict,
+    config: dict,
+    settings: dict,
+    template_text: str,
+    meta: str,
+):
+    """The page-1 renderer for the root scope: the hand-edited template + cards."""
+    descriptions: dict[tuple[str, str], str] = {}
+    for repo in catalog["repositories"]:
+        for family in repo.get("families") or []:
+            try:
+                text, warning = pd.resolve_family_description(repo, family, settings, ROOT)
+            except pd.FetchError as exc:
+                raise SystemExit(f"landing.fail_on_fetch_error: {exc}")
+            if text:
+                descriptions[(repo["id"], family["id"])] = text
+            if warning:
+                print(f"Landing: {warning}", file=sys.stderr)
+    data_repos = dc.data_repositories_settings(config)
+    titles = {
+        repo["id"]: repo["title"]
+        for repo in sorted(data_repos, key=lambda item: (item["order"], item["title"].lower()))
+    }
+    limit = settings["repository_cards_limit"]
+    all_page = DASH / "all" / "repositories" / "index.html"
+    if limit:
+        # The landing page shows `limit` cards plus a "See more…" card to this page.
+        page_ctx = lc.Ctx(esc, rel, ICON, all_page.parent)
+        write(all_page, "Available Datasets · SHACL cube", f"""
+<p class="crumb">{crumb([(BREADCRUMB_ROOT, cube["page"])], all_page.parent, "Available Datasets")}</p>
+<div class="landing">
+<section class="lp-hero">
+<h1 class="lp-title">Available Datasets</h1>
+<p class="lp-lead">Datasets presented here are stored in a GraphDB instance as repositories</p>
+</section>
+{lc.repository_cards(cube, data_repos, page_ctx, graphdb_links=True)}
+</div>
+""")
+
+    def landing(scope: dict, chunk: list[dict], page_nav: str, out_dir: Path) -> str:
+        ctx = lc.Ctx(esc, rel, ICON, out_dir)
+        table = cube_table(scope, chunk, out_dir, "Dataset")
+        parts = {
+            "head": head_links(out_dir),
+            "repository-cards": lc.repository_cards(
+                cube, data_repos, ctx, limit, rel(out_dir, all_page)
+            ),
+            "family-cards": lc.family_cards(cube, catalog, descriptions, titles, ctx, aggregate),
+            "summary-tiles": summary_cards(scope, out_dir),
+            "meta": meta,
+            "validation-table": f"{page_nav}\n{table}\n{page_nav}",
+            "scripts": TABLE_SCRIPT + (SORT_SCRIPT if "data-rows" in table else ""),
+        }
+        return lc.render_template(template_text, parts, settings["template"])
+
+    return landing
 
 
 def build(
@@ -1119,6 +1455,22 @@ def build(
             + ". Clone entsoe/CGMES-AP and entsoe/NC-AP at the configured "
             "checkout paths before building."
         )
+    landing_cfg = dc.landing_settings(config)
+    template_text = ""
+    if landing_cfg["enabled"]:
+        # Checked before anything is deleted or fetched: a broken hand edit
+        # must not cost a rebuild of the whole cube.
+        template_file = lc.template_path(ROOT, landing_cfg)
+        if not template_file.is_file():
+            raise SystemExit(
+                f"Landing template {template_file} not found. Restore it, point "
+                "landing.template at another file, or set landing.enabled to false."
+            )
+        template_text = template_file.read_text(encoding="utf-8")
+        try:
+            lc.check_template(template_text, landing_cfg["template"])
+        except ValueError as exc:
+            raise SystemExit(str(exc))
     index = cr.build_shacl_index()
     if DASH.exists():
         shutil.rmtree(DASH)
@@ -1127,18 +1479,25 @@ def build(
     cube = build_cube(catalog, runs)
     assign_pages(cube)
     assert_rollups(cube)
+    problems = cube_quality_problems(cube)
+    if problems:
+        raise AssertionError("cube data quality: " + "; ".join(problems[:10]))
 
     cube_json = write_cube_json(cube)
     root_meta = (
-        "Configured GraphDB data repositories. Drill-down is "
-        "data repository → family → ontology profile → SHACL file → individual shape. "
+        "Configured datasets (GraphDB repositories). Drill-down is "
+        "dataset → family → ontology profile → SHACL file → individual shape. "
         "Timing sum/max use unique SHACL-file validation runs.<br>\n"
         "Click any column header to reorder the table by that measure.<br>\n"
         f'Full cube data: <a href="{esc(rel(INDEX.parent, cube_json))}">cube.json</a>.'
     )
     if source_note:
         root_meta = f"{root_meta}<br>\n{source_note}"
-    write_scope_pages(cube, [], "Data repository", root_meta)
+    landing = (
+        make_landing(cube, catalog, config, landing_cfg, template_text, root_meta)
+        if landing_cfg["enabled"] else None
+    )
+    write_scope_pages(cube, [], "Dataset", root_meta, landing=landing)
     for repo in cube["children"]:
         data_repo = repo.get("data_repo") or {}
         gdb_name = data_repo.get("graphdb_repository") or repo["id"]
@@ -1152,7 +1511,7 @@ def build(
             f'GraphDB repository <code>{esc(gdb_name)}</code>{github_html}. '
             "Families group the configured SHACL sources validated against this repository."
         )
-        repo_crumbs = [("All data repositories", cube["page"])]
+        repo_crumbs = [(BREADCRUMB_ROOT, cube["page"])]
         write_scope_pages(repo, repo_crumbs, "Family", repo_meta)
         for family in repo["children"]:
             family_crumbs = repo_crumbs + [(repo["name"], repo["page"])]
@@ -1187,8 +1546,8 @@ def build(
                         "Individual shape",
                         f'SHACL file <a href="{esc(file_href)}" target="_blank" '
                         f'rel="noopener">{esc(shacl_file["shacl_file"])}</a>. '
-                        "Each shape row repeats this file's validation time; "
-                        "the file total counts that run once.",
+                        "GraphDB times the file as a whole, not its individual shapes, "
+                        "so shape rows carry no timing.",
                     )
                     shape_crumbs = file_crumbs + [(shacl_file["name"], shacl_file["page"])]
                     for leaf in shacl_file["children"]:

@@ -36,6 +36,36 @@ That single script does everything:
 4. **Build** — rebuild `index.html` and `dashboard/` from that graph with
    `build_dashboard_gdb.py`.
 
+### Validate only part of it
+
+You do not have to validate every profile against every repository. Each option is
+repeatable and takes comma-separated lists; with none, everything is validated.
+
+| Option | Env var | Validates only |
+|---|---|---|
+| `--repository ID` | `VALIDATE_REPOSITORY` | these `data_repositories[].id` values (`relicapgrid`, `realgrid10`) |
+| `--family ID` | `VALIDATE_FAMILY` | these families (`CGMES`, `NCP`) |
+| `--profile ID` | `VALIDATE_PROFILE` | the SHACL files of these ontology profiles |
+| `--dry-run` | `VALIDATE_DRY_RUN` | prints the (repository, SHACL file) pairs and exits: no login, writes, or build |
+
+```bash
+./validate-all-and-write-to-gdb.sh --profile EQ --dry-run      # what would run
+./validate-all-and-write-to-gdb.sh --repository relicapgrid --profile EQ,SSH
+VALIDATE_FAMILY=NCP VALIDATE_REPOSITORY=realgrid10 ./validate-all-and-write-to-gdb.sh
+```
+
+`--profile` accepts the dashboard's profile id, its short last segment
+(`equipment`), or an alias (`EQ`, `EQBD`, `SSH`, `SV`, `TP`, `DL`, `GL`, `DY`, `OP`,
+`SC`, `FH`); a family can add aliases through an optional `profile_aliases` map in
+`dashboard-config.json`. The "Shared constraints" files are selected only by
+`--profile shared-constraints`. An unknown id, or a selection that matches no file,
+stops before any login and lists the valid ids; `python3 dashboard_config.py
+--list-profiles` prints them. A partial run is safe: retention is per SHACL file,
+files and repositories outside the selection keep their latest run, and the
+dashboard shows the newest run of each file. The GitHub **validate** workflow has
+matching optional `repository` / `profile` / `family` inputs; the nightly run sends
+none, so it stays a full run.
+
 ```mermaid
 flowchart TB
   subgraph inputs["Inputs"]
@@ -110,14 +140,18 @@ relicap-ap-shacl-eval/
 ├── gdb_source.py               # SPARQL reader for the GraphDB validation-history graph
 ├── build_dashboard_gdb.py      # dashboard entry point + run-history page
 ├── cube_dashboard.py           # cube construction and static page generation
+├── landing_cards.py            # landing template + repository/family cards
+├── pages_descriptions.py       # family blurbs from GitHub (cached at build)
 ├── dashboard_config.py         # validated config + PROF source catalog
 ├── dashboard-config.json       # repositories, families, history graph, retention, links
+├── index.template.html         # hand-edited landing (banner, hero, sections)
+├── tests/test_landing.py       # offline tests for landing pieces
 ├── collect-results.py          # library: IRI shortening, SHACL index, GitHub/GraphDB links
 ├── collect-timings.py          # library: duration formatting
 ├── dashboard.css               # shared styles for the dashboard
 ├── favicon/                    # Graphwise favicon pack (SVG/ICO/PNG + manifest)
 ├── validation-result-model.ttl # the shape of what is written into the graph
-├── index.html                  # dashboard: frontmatter stats + links to family pages
+├── index.html                  # generated landing (cards + stats + table; git-ignored)
 └── dashboard/
     ├── r/                      # repository/family/profile/shape pages
     ├── runs/                   # every recorded run, with Δ against the previous one
@@ -136,36 +170,43 @@ relicap-ap-shacl-eval/
 all data repositories → data repository → family → ontology profile → SHACL file → individual SHACL shape
 ```
 
-- `index.html` contains one aggregation row per configured GraphDB data repository.
+- `index.html` is built from **`index.template.html`**: banner and hero (edit by
+  hand), **data repository cards**, **profile family cards** (rollup plus a chip
+  per data repository), summary tiles, and a sortable table with one row per
+  configured GraphDB data repository. Generated output is git-ignored; edit the
+  template and `dashboard-config.json`, not `index.html`.
 - `dashboard/r/<data-repository>/index.html` aggregates configured families.
 - `dashboard/r/<data-repository>/f/<family>/index.html` aggregates ontology profiles.
 - `.../p/<profile>/index.html` aggregates the profile's SHACL files. The
   frontmatter links to the profile's RDFS ontology on GitHub.
 - `.../sf/<file>/index.html` lists that file's individual shapes, with the same
   measures and column sorting as the levels above. The frontmatter links to
-  the SHACL file on GitHub. Each shape row repeats the file's validation time;
-  the file total counts that run once.
+  the SHACL file on GitHub. Shape rows carry no timing: GraphDB times a whole
+  SHACL file, not its shapes.
 - `.../s/<shape>/index.html` grounds one shape. Its frontmatter links to the exact
   SHACL declaration line; error and warning counts open focus-node evidence.
 
-Every level uses timing sum/max, errors, warnings, distinct errors, distinct
-warnings, good shapes, and total shapes. Landing, data-repository, and family
+Every level uses timing sum/max, errors, warnings, shapes with errors, shapes with
+warnings, good shapes, not validated shapes, and total shapes. Landing, data-repository, and family
 frontmatter also shows **Validation execution errors**: runs that produced no
 SHACL `sh:ValidationReport`, plus configured SHACL files with no run in that
 data repository's graph. The tile links to the affected SHACL files, HTTP
 statuses, and returned error text. Validation measures are additive, and the
-build checks every rollup. A shape is classified in exactly one bucket (error
-takes precedence over warning), so:
+build checks every rollup. A shape is classified in exactly one of four buckets
+(error takes precedence over warning), so:
 
 ```
-distinct errors + distinct warnings + good shapes = total shapes
+shapes with errors + shapes with warnings + good shapes + not validated shapes = total shapes
 ```
 
 Errors and warnings count distinct focus nodes **per individual shape** and are
 summed upward. Timing uses unique SHACL-file validation runs, so a run is counted
-once at profile/family/repository levels. Until per-shape timings are queried
-from GraphDB, each shape repeats its containing file's run time as non-additive
-context.
+once at profile/family/repository levels. An individual shape has no timing of its
+own (`time_sum` / `time_max` are `null` in `cube.json`, cells are blank).
+A SHACL file whose run failed (an execution error), or that has no run, was not
+validated: its declared shapes are counted as **Not validated**, never as good. The
+*Not validated* column and the *Validation execution errors* tile describe the same
+situation, one per shape and one per run.
 
 All non-zero measures are links. Aggregate links open lower-level rows ordered
 by that measure. Shape-level error/warning links open paginated evidence with
@@ -189,13 +230,44 @@ their `p<n>.html` pages work exactly as before.
 `dashboard/cube.json` holds the whole cube — every repository, family, profile,
 and shape with all measures — for cross-cutting questions that no single page
 answers. Pages do not read it. Shape entries carry no `page`: it is always the
-parent SHACL file's page directory plus `s/<id>/index.html`.
+parent SHACL file's page directory plus `s/<id>/index.html`. The file is
+self-describing: top-level `description`, `levels` and `metric_descriptions` explain
+every level and measure. `cube_quality_problems()` (enforced by `build()`) and
+`cube_json_problems()` check the invariants (`dv + dw + good + not validated = total` everywhere,
+parents equal the sum of their children, distinct-run timing); audit a build with
+`python3 -c "import json, cube_dashboard as cd; print(cd.cube_json_problems(json.load(open('dashboard/cube.json'))))"`.
 
 Links on the drill-down pages:
 
 - `sh:focusNode` → GraphDB resource explorer when the IRI is in `data.graphdb_repository`; otherwise unlinked text.
 - GitHub → code search in `data.instance_github_repository` for the same IRI.
 - `sh:sourceConstraint` / shape name → the matching constraint in the profile SHACL file (`CGMES/SHACL` or `NCP/SHACL`).
+
+### Landing page
+
+Hand-edit **`index.template.html`** for the banner, brand, title, lead text, and section
+headings. The build inserts generated blocks at markers (`head`, `repository-cards`,
+`family-cards`, `summary-tiles`, `validation-table`, `scripts`); each required marker
+must appear exactly once or the build stops. `meta` is optional (intro under the stats
+table).
+
+The landing shows `landing.repository_cards_limit` repository cards (default 2) plus a
+**See more…** card to `dashboard/all/repositories/index.html`, the **Available
+Datasets** page with a card for every configured repository. A repository with
+`"public_access": true` gets an **Open in GraphDB** link there (to `graphdb_page`, by
+default the Workbench page under `validation_history.base_url`).
+Summary tiles use labels such as **Errors total** and **Shapes with errors** (same on
+all cube pages).
+
+Card text and ordering come from **`dashboard-config.json`**:
+
+- `landing` — template path, `repository_cards_limit`, description fetch/cache settings.
+- `data_repositories[]` — optional `order`, `hidden`, `summary`, `description`, `tags`, `links`,
+  `public_access` (no GraphDB login; default `false`), `graphdb_page`.
+- `repositories[].families[]` — optional `order`, `tags`, `description` (wins over fetch),
+  `description_source` (default: GitHub repo page), and the same card fields.
+
+Run offline checks: `python3 -m unittest discover -s tests`.
 
 ### Configuration
 

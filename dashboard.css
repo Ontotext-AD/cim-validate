@@ -9,7 +9,7 @@
   --surface-f: #ffffff;
   --text-color: #1a1d21;
   --text-color-secondary: #495057;
-  --primary-color: #007bff;
+  --primary-color: #001fff;
   --primary-color-text: #ffffff;
   --font-family: Rubik, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica, Arial, sans-serif, Apple Color Emoji, Segoe UI Emoji, Segoe UI Symbol;
   --font-size-body: 1.0625rem;
@@ -48,7 +48,7 @@
   --surface-border: #dee2e6;
   --surface-hover: #e9ecef;
   --maskbg: rgba(0, 0, 0, .4);
-  --focus-ring: 0 0 0 .2rem rgba(38, 143, 255, .5);
+  --focus-ring: 0 0 0 .2rem rgba(0, 31, 255, .35);
   --blue-50: #f3f8ff;
   --blue-100: #c5dcff;
   --blue-200: #97c1fe;
@@ -89,16 +89,16 @@
   --red-700: #9a2530;
   --red-800: #791d26;
   --red-900: #58151c;
-  --primary-50: #f2f8ff;
-  --primary-100: #c2dfff;
-  --primary-200: #91c6ff;
-  --primary-300: #61adff;
-  --primary-400: #3094ff;
-  --primary-500: #007bff;
-  --primary-600: #0069d9;
-  --primary-700: #0056b3;
-  --primary-800: #00448c;
-  --primary-900: #003166;
+  --primary-50: #f0f2ff;
+  --primary-100: #c7cfff;
+  --primary-200: #99a5ff;
+  --primary-300: #6b7cff;
+  --primary-400: #3d53ff;
+  --primary-500: #001fff;
+  --primary-600: #0019d6;
+  --primary-700: #0014ad;
+  --primary-800: #000f85;
+  --primary-900: #000a5c;
   --bs-blue: #0d6efd;
   --bs-indigo: #6610f2;
   --bs-purple: #6f42c1;
@@ -142,8 +142,8 @@
   --bs-border-color: #dee2e6;
   --bs-border-radius: .375rem;
   --bs-border-radius-sm: .25rem;
-  --bs-link-color: #0d6efd;
-  --bs-link-hover-color: #0a58ca;
+  --bs-link-color: var(--primary-color);
+  --bs-link-hover-color: var(--primary-600);
   --bs-code-color: #d63384;
   --bs-font-sans-serif: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", "Liberation Sans", Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
   --bs-font-monospace: SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
@@ -386,6 +386,7 @@ td.good-delta, .good-delta { color: var(--bs-success); }
 .icon.violation { color: var(--bs-danger); }
 .icon.warning { color: var(--bs-warning); }
 .icon.good { color: var(--bs-success); }
+.icon.notvalidated { color: var(--text-color-secondary); }
 .icon.info { color: var(--bs-primary); }
 
 h2 a { color: inherit; }
@@ -457,3 +458,217 @@ body.level-zero .crumb { font-size: 1.05rem; }
 
 .hidden { display: none; }
 code { font-family: var(--bs-font-monospace); font-size: .88em; color: var(--bs-code-color); }
+
+/* ── Landing page (index.template.html) ───────────────────────────────────
+   Cards-view layout. Everything is scoped to .landing, which the build adds to
+   <body>, so drill-down pages are untouched. Structure and effects follow the
+   sparq site's home (hero, section headers, capability cards, stat band) in
+   plain CSS on this stylesheet's own tokens; re-theme by changing the
+   --lp-* aliases below. */
+.landing {
+  --lp-accent: var(--primary-color);
+  --lp-accent-2: var(--primary-300);
+  --lp-card: var(--surface-card);
+  --lp-ring: rgba(0, 0, 0, .1);
+  --lp-radius: 10px;
+  --lp-shadow: 0 1px 2px rgba(33, 37, 41, .06);
+  --lp-shadow-lift: 0 10px 28px -14px rgba(33, 37, 41, .28);
+  --lp-mono: var(--bs-font-monospace);
+}
+.landing h1, .landing h2, .landing h3 { text-transform: none; letter-spacing: normal; }
+
+/* flat grey ground (same as every other page); no gradient. Element kept inert. */
+.landing { background-color: var(--surface-ground); }
+.landing .lp-atmos {
+  position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: none;
+}
+
+/* banner */
+.landing .lp-banner {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: .75rem 1.5rem; padding: .35rem 0 1rem;
+  border-bottom: 1px solid var(--surface-border);
+}
+.landing .lp-brand {
+  display: inline-flex; align-items: center; gap: .6rem;
+  font-weight: 600; color: var(--surface-900);
+}
+.landing .lp-brand:hover { text-decoration: none; color: var(--lp-accent); }
+.landing .lp-brand-text { display: flex; flex-direction: column; line-height: 1.25; }
+.landing .lp-brand-name { font-size: 1.05rem; }
+.landing .lp-brand-sub { font-size: .8rem; font-weight: 400; color: var(--text-color-secondary); }
+.landing .lp-nav { display: flex; flex-wrap: wrap; gap: .25rem 1.4rem; font-size: 1rem; font-weight: 500; }
+
+/* header */
+.landing .lp-hero { padding: 2.4rem 0 1.4rem; }
+.landing .lp-kicker {
+  margin: 0; font-family: var(--lp-mono); font-size: .72rem; letter-spacing: .12em;
+  text-transform: uppercase; color: var(--lp-accent);
+}
+.landing .lp-title {
+  margin: .6rem 0 0; max-width: 20ch;
+  font-size: clamp(2rem, 5.2vw, 3.3rem); line-height: 1.08; font-weight: 600;
+  letter-spacing: -.03em; text-wrap: balance; color: var(--surface-900);
+}
+.landing .lp-gradient {
+  background: linear-gradient(90deg, #DF367C, #001fff);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.landing .lp-lead {
+  margin: 1.1rem 0 0; max-width: 62ch; font-size: 1.125rem; line-height: 1.65;
+  color: var(--text-color-secondary);
+}
+.landing .lp-lead + .lp-lead { margin-top: .8rem; font-size: 1rem; }
+.landing .lp-lead a { color: var(--lp-accent); text-decoration: underline; text-underline-offset: .15em; text-decoration-thickness: 1px; overflow-wrap: anywhere; }
+.landing .lp-lead a:hover { color: var(--primary-700); text-decoration-thickness: 2px; }
+.landing .lp-cta { display: flex; flex-wrap: wrap; gap: .75rem; margin: 1.6rem 0 0; }
+.landing .lp-button {
+  display: inline-block; padding: .55rem 1.1rem; border-radius: var(--lp-radius);
+  font-weight: 500; font-size: 1rem; line-height: 1.4;
+  color: var(--primary-color-text); background: var(--lp-accent);
+  border: 1px solid var(--lp-accent);
+}
+.landing .lp-button:hover { text-decoration: none; background: var(--primary-600); border-color: var(--primary-600); color: var(--primary-color-text); }
+.landing .lp-button.ghost { color: var(--lp-accent); background: transparent; border-color: var(--lp-accent); }
+.landing .lp-button.ghost:hover { background: var(--primary-50); border-color: var(--primary-600); color: var(--primary-600); }
+
+/* section heads */
+.landing .lp-section { margin-top: 2.6rem; scroll-margin-top: 1rem; }
+.landing .lp-sec-head {
+  display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between;
+  gap: .5rem 2rem; margin-bottom: 1.1rem;
+}
+.landing .lp-sec-head h2 { margin: .3rem 0 0; font-size: 1.6rem; letter-spacing: -.015em; }
+.landing .lp-note { margin: 0; max-width: 46ch; font-size: .95rem; line-height: 1.55; color: var(--text-color-secondary); }
+
+/* card grid */
+.landing .lp-grid {
+  display: grid; gap: 1rem; margin: 0; padding: 0; list-style: none;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+}
+.landing .lp-grid > li { display: flex; min-width: 0; }
+.landing .lp-empty { color: var(--text-color-secondary); }
+
+.landing .lp-card {
+  position: relative; display: flex; flex-direction: column; gap: .85rem; width: 100%;
+  padding: 1.15rem 1.25rem; background: var(--lp-card);
+  border: 1px solid var(--lp-ring); border-radius: var(--lp-radius); box-shadow: var(--lp-shadow);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .landing .lp-card { transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; }
+}
+.landing .lp-card:hover, .landing .lp-card:focus-within {
+  transform: translateY(-2px); box-shadow: var(--lp-shadow-lift); border-color: var(--primary-200);
+}
+.landing .lp-card-head { display: flex; align-items: center; gap: .65rem; }
+.landing .lp-card-num {
+  display: inline-grid; place-items: center; flex: none; width: 1.7rem; height: 1.7rem;
+  font-family: var(--lp-mono); font-size: .75rem; color: var(--lp-accent);
+  border: 1px solid var(--primary-200); border-radius: 6px;
+}
+.landing .lp-card-title { margin: 0; font-size: 1.15rem; line-height: 1.3; font-weight: 600; color: var(--surface-900); }
+.landing .lp-card-link { color: inherit; }
+.landing .lp-card-link:hover { color: var(--lp-accent); text-decoration: none; }
+/* the whole repository card is one click target; inner links sit above it */
+.landing .lp-card-link::after { content: ""; position: absolute; inset: 0; border-radius: var(--lp-radius); }
+.landing .lp-card-link:focus-visible { box-shadow: none; }
+.landing .lp-card-link:focus-visible::after { box-shadow: var(--focus-ring); }
+.landing .lp-card-foot a, .landing .lp-chip, .landing .lp-pill a { position: relative; z-index: 1; }
+.landing .lp-card-text { margin: 0; font-size: 1rem; line-height: 1.6; color: var(--text-color-secondary); }
+.landing .lp-card-more { margin: -.35rem 0 0; font-size: .92rem; line-height: 1.55; color: var(--text-color-secondary); }
+
+.landing .lp-badges, .landing .lp-status, .landing .lp-chips ul, .landing .lp-card-foot ul {
+  display: flex; flex-wrap: wrap; gap: .4rem; margin: 0; padding: 0; list-style: none;
+}
+.landing .lp-badge {
+  display: inline-flex; align-items: center; height: 1.3rem; padding: 0 .55rem; border-radius: 999px;
+  font-size: .76rem; font-weight: 500; color: var(--primary-700); background: var(--primary-50);
+}
+.landing .lp-badge.release { color: var(--green-800); background: var(--green-50); }
+
+.landing .lp-status { display: grid; grid-template-columns: repeat(2, max-content); align-items: start; gap: .4rem 1.2rem; }
+.landing .lp-status-col { display: flex; flex-direction: column; align-items: flex-start; gap: .4rem; margin: 0; padding: 0; list-style: none; }.landing .lp-pill {
+  display: inline-flex; align-items: center; gap: .35rem; padding: .15rem .6rem; border-radius: 999px;
+  font-size: .88rem; line-height: 1.4; background: var(--surface-100); border: 1px solid var(--surface-border);
+}
+.landing .lp-pill strong { font-variant-numeric: tabular-nums; font-weight: 600; }
+.landing .lp-pill.violation { background: var(--red-50); border-color: var(--red-100); }
+.landing .lp-pill.warning { background: var(--yellow-50); border-color: var(--yellow-100); }
+.landing .lp-pill.good { background: var(--green-50); border-color: var(--green-100); }
+.landing .lp-pill.notvalidated { background: var(--surface-100); border-color: var(--surface-border); color: var(--text-color-secondary); }
+.landing .lp-pill.muted { color: var(--text-color-secondary); }
+.landing .lp-pill .icon, .landing .lp-chip .icon { font-size: .85rem; vertical-align: baseline; }
+
+.landing .lp-facts {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); gap: .6rem 1rem;
+  margin: 0; padding-top: .85rem; border-top: 1px solid var(--surface-border);
+}
+.landing .lp-facts > div { min-width: 0; }
+.landing .lp-facts dt { font-size: .75rem; color: var(--text-color-secondary); }
+.landing .lp-facts dd { margin: .1rem 0 0; font-size: .95rem; font-weight: 500; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+
+.landing .lp-chips { padding-top: .85rem; border-top: 1px solid var(--surface-border); }
+.landing .lp-chips-label { margin: 0 0 .5rem; font-size: .75rem; color: var(--text-color-secondary); }
+.landing .lp-chip {
+  display: inline-flex; align-items: center; gap: .55rem; padding: .25rem .7rem; border-radius: 999px;
+  font-size: .9rem; color: var(--text-color); background: var(--surface-50); border: 1px solid var(--surface-border);
+}
+.landing .lp-chip:hover { text-decoration: none; border-color: var(--lp-accent); color: var(--lp-accent); }
+.landing .lp-chip-stat { font-size: .85rem; color: var(--text-color-secondary); font-variant-numeric: tabular-nums; }
+.landing .lp-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.landing .lp-card-foot {
+  margin-top: auto; padding-top: .85rem; border-top: 1px solid var(--surface-border); font-size: .9rem;
+}
+.landing .lp-card-foot ul { gap: .3rem 1rem; }
+
+/* summary tiles read as one connected stat band here */
+.landing .stats-panel { padding: 0; margin: 0 0 1rem; overflow: hidden; border-radius: var(--lp-radius); }
+.landing .stats-panel .stats { gap: 1px; }
+.landing .stats-panel .stat {
+  border: 0; border-radius: 0; background: var(--surface-card);
+  box-shadow: 0 0 0 1px var(--surface-border); /* hairlines that survive a short last row */
+}
+.landing .stats-panel .stat strong {
+  font-family: var(--lp-mono); font-size: 1.1rem; letter-spacing: -.02em; overflow-wrap: anywhere;
+}
+
+/* two-row statistics grid: each stat is a small card; row 2 sits under its row-1 theme
+   (1 time, 2 errors, 3 warnings, 4 not validated, 5 execution errors, 6 shapes) */
+.landing .stats-panel.stats-rows {
+  display: flex; flex-direction: column; gap: 1rem; margin: 0 0 1.25rem;
+  background: none; border: 0; border-radius: 0; overflow: visible;
+}
+.landing .stats-rows .stats-row {
+  display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1rem;
+}
+.landing .stats-rows .stat {
+  min-height: 4.5rem; padding: .85rem 1rem; background: var(--lp-card);
+  border: 1px solid var(--lp-ring); border-radius: var(--lp-radius); box-shadow: var(--lp-shadow);
+}
+.landing .stats-rows .stat-col-1 { grid-column: 1; }
+.landing .stats-rows .stat-col-2 { grid-column: 2; }
+.landing .stats-rows .stat-col-3 { grid-column: 3; }
+.landing .stats-rows .stat-col-4 { grid-column: 4; }
+.landing .stats-rows .stat-col-5 { grid-column: 5; }
+.landing .stats-rows .stat-col-6 { grid-column: 6; }
+.landing .stats-rows .stat span { font-size: .9rem; }
+.landing .stats-rows .stat strong { margin-top: .5rem; font-size: 1.25rem; }
+@media (max-width: 64rem) {
+  /* narrower than six cards fit: the rows wrap instead of aligning */
+  .landing .stats-rows .stats-row { grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); }
+  .landing .stats-rows .stat { grid-column: auto; }
+}
+
+@media (max-width: 40rem) {
+  .landing .lp-hero { padding-top: 1.6rem; }
+  .landing .lp-sec-head { align-items: flex-start; }
+}
+
+/* the "See more…" card closing a truncated card list */
+.landing .lp-card-all {
+  justify-content: center; align-items: flex-start; min-height: 8rem;
+  border-style: dashed; background: transparent; box-shadow: none;
+}
+.landing .lp-card-all .lp-card-link { font-size: 1.15rem; font-weight: 600; color: var(--lp-accent); }

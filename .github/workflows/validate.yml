@@ -8,8 +8,28 @@ name: Validate and write to GraphDB
 # downloads the Ubuntu 18.04 CPython 3.10.3 package (glibc 2.27, which
 # Debian 10 can run).
 
+# The optional inputs narrow the run (see validate-all-and-write-to-gdb.sh
+# --help); all empty = validate every SHACL file against every data repository.
+# They reach the script only as environment variables, never inside `run:`.
+
 on:
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      repository:
+        description: "Only this data repository id (e.g. relicapgrid); comma-separated for several. Empty = all."
+        required: false
+        default: ""
+        type: string
+      profile:
+        description: "Only this ontology profile (e.g. EQ, SSH, or a profile id); comma-separated for several. Empty = all."
+        required: false
+        default: ""
+        type: string
+      family:
+        description: "Only this profile family (e.g. CGMES, NCP); comma-separated for several. Empty = all."
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: read
@@ -86,6 +106,9 @@ jobs:
           GDBUSER: ${{ secrets.GDBUSER }}
           GDBPASS: ${{ secrets.GDBPASS }}
           SKIP_DASHBOARD_BUILD: "1"
+          VALIDATE_REPOSITORY: ${{ inputs.repository }}
+          VALIDATE_PROFILE: ${{ inputs.profile }}
+          VALIDATE_FAMILY: ${{ inputs.family }}
         run: |
           test -n "$(python3 dashboard_config.py --list-shacl)"
           python3 --version

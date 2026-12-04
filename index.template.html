@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GraphDB CIM Grid Validator · CIM/CGMES conformance checks</title>
+<meta name="description" content="Validation results of grid instance data sets against the CGMES and Network Code profile families.">
+<!--@head-->
+</head>
+<!--
+  THE HAND-EDITED LANDING PAGE.  build_dashboard_gdb.py turns this file into
+  index.html (which is generated and git-ignored: edit THIS file, not that one).
+
+  Edit freely: the banner, the header, the description, and the section
+  headings and notes. The generated parts are single-line placeholders of the
+  form "less-than, bang, dash, dash, at, NAME, dash, dash, greater-than". Keep
+  each one exactly once; the build stops with a message if one is missing,
+  repeated, or misspelled. The cards and numbers come from
+  dashboard-config.json and GraphDB. The NAMEs, in page order:
+
+    head              stylesheet, fonts, favicons
+    repository-cards  one card per data_repositories[] entry
+    family-cards      one card per repositories[].families[] entry
+    summary-tiles     totals for all data repositories
+    meta              (optional, not used now) how to read the table + where the numbers came from; add it back as a paragraph to show it
+    validation-table  the sortable drill-down table
+    scripts           column resize + sorting
+
+  Links are relative to this file, which is published at the site root.
+  The body tag gets its classes from the build; do not set them here.
+-->
+<body>
+<div class="lp-atmos" aria-hidden="true"></div>
+
+<!-- BANNER -->
+<header class="lp-banner">
+  <a class="lp-brand" href="index.html">
+    <img src="favicon/favicon.svg" alt="Graphwise" width="28" height="28">
+    <span class="lp-brand-text">
+      <span class="lp-brand-name">GraphDB CIM Grid Validator</span>
+      <span class="lp-brand-sub">CIM/CGMES conformance checks</span>
+    </span>
+  </a>
+  <nav class="lp-nav" aria-label="On this page">
+    <a href="#families">Profiles</a>
+    <a href="#repositories">Datasets</a>
+  </nav>
+</header>
+
+<!-- HEADER + SHORT DESCRIPTION -->
+<section class="lp-hero">
+  <p class="lp-kicker">SHACL validation</p>
+  <h1 class="lp-title">CIM Application Profile Families validation <span class="lp-gradient">dashboard</span></h1>
+  <p class="lp-lead">
+    This dashboard presents the validation results of grid instance data sets
+    against the CGMES and Network Code profile families represented in SHACL.
+    <a href="https://graphdb.ontotext.com/documentation/11.5/shacl-validation.html"
+       target="_blank" rel="noopener">Graphwise GraphDB SHACL engine</a>
+    is used for validation. Test instance data, such as ReliCapGrid, provided by
+    ENTSO-E, are loaded into GraphDB as repositories.
+  </p>
+  <p class="lp-lead">
+    The SHACL shapes come from the GitHub repositories
+    <a href="https://github.com/entsoe/CGMES-AP" target="_blank" rel="noopener">entsoe/CGMES-AP</a> and
+    <a href="https://github.com/entsoe/NC-AP" target="_blank" rel="noopener">entsoe/NC-AP</a>.
+    GraphDB's SHACL validation API validates every SHACL file against each data
+    repository, and every run is recorded in a named graph in GraphDB. This
+    static site is generated from that graph and published on GitHub Pages.
+  </p>
+  <p class="lp-cta">
+    <a class="lp-button" href="#validation-stats">Validation statistics</a>
+    <a class="lp-button ghost" href="dashboard/runs/index.html">Run history</a>
+  </p>
+</section>
+
+<main>
+<!-- DATA REPOSITORIES -->
+<section class="lp-section" id="repositories" aria-labelledby="repositories-title">
+  <div class="lp-sec-head">
+    <div>
+      <p class="lp-kicker">Instance data</p>
+      <h2 id="repositories-title">Datasets</h2>
+    </div>
+    <p class="lp-note">The GraphDB repositories under test. Open one to see its families.</p>
+  </div>
+<!--@repository-cards-->
+</section>
+
+<!-- PROFILE FAMILIES -->
+<section class="lp-section" id="families" aria-labelledby="families-title">
+  <div class="lp-sec-head">
+    <div>
+      <p class="lp-kicker">Application profiles</p>
+      <h2 id="families-title">Profile families</h2>
+    </div>
+    <p class="lp-note">Shape libraries validated against every dataset. Totals add up all datasets; the links open each one's results.</p>
+  </div>
+<!--@family-cards-->
+</section>
+
+<!-- VALIDATION STATISTICS -->
+<section class="lp-section" id="validation-stats" aria-labelledby="stats-title">
+  <div class="lp-sec-head">
+    <div>
+      <p class="lp-kicker">Latest runs</p>
+      <h2 id="stats-title">Validation statistics</h2>
+    </div>
+  </div>
+<!--@summary-tiles-->
+<!--@validation-table-->
+</section>
+</main>
+<!--@scripts-->
+</body>
+</html>
