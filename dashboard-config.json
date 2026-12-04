@@ -6,7 +6,10 @@
       "graphdb_repository": "relicapgrid",
       "graphdb_resource": "https://cim.ontotext.com/graphdb/resource",
       "graphdb_sparql": "https://cim.ontotext.com/graphdb/repositories/relicapgrid",
-      "instance_github_repository": "entsoe/relicapgrid"
+      "instance_github_repository": "entsoe/relicapgrid",
+      "order": 10,
+      "summary": "ReliCapGrid (Reliability + Capacity): test models using CGMES and Network Code CIM profiles.",
+      "tags": ["test data", "CGMES", "NCP"]
     },
     {
       "id": "realgrid10",
@@ -14,9 +17,20 @@
       "graphdb_repository": "realgrid10",
       "graphdb_resource": "https://cim.ontotext.com/graphdb/resource",
       "graphdb_sparql": "https://cim.ontotext.com/graphdb/repositories/realgrid10",
-      "instance_github_repository": "entsoe/relicapgrid"
-   }
+      "instance_github_repository": "entsoe/relicapgrid",
+      "order": 20,
+      "summary": "RealGrid test model, scaled ×10, validated against the same application profile shapes.",
+      "tags": ["test data", "scale test"]
+    }
   ],
+  "landing": {
+    "template": "index.template.html",
+    "repository_cards_limit": 2,
+    "fetch_descriptions": true,
+    "fetch_timeout_seconds": 10,
+    "cache_dir": ".cache/pages",
+    "fail_on_fetch_error": false
+  },
   "validation_history": {
     "base_url": "https://cim.ontotext.com/graphdb/",
     "graph": "https://github.com/entsoe/application-profiles/SHACL/reports_multi",
@@ -36,6 +50,9 @@
         {
           "id": "CGMES",
           "title": "CGMES",
+          "order": 10,
+          "tags": ["CIM", "RDFS", "SHACL"],
+          "description_source": { "type": "github_page" },
           "shacl_dirs": [
             "CGMES/CurrentRelease/SHACL",
             "CGMES/SHACL"
@@ -62,6 +79,9 @@
         {
           "id": "NCP",
           "title": "NCP",
+          "order": 20,
+          "tags": ["Network Code", "RDFS", "SHACL"],
+          "description_source": { "type": "github_page" },
           "shacl_dirs": [
             "NCP/CurrentRelease/SHACL",
             "NCP/SHACL"

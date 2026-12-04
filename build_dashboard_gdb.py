@@ -203,20 +203,20 @@ def write_run_history(snapshot: dict, dash_dir: Path, index_path: Path) -> Path:
         page_path = path if page_number == 1 else path.parent / f"p{page_number}.html"
         page_nav = cd.pager(len(chunks), page_number)
         body = f"""
-<p class="crumb">{cd.crumb([("All data repositories", index_path)], page_path.parent, "Run history")}</p>
+<p class="crumb">{cd.crumb([(cd.BREADCRUMB_ROOT, index_path)], page_path.parent, "Run history")}</p>
 <h1>Validation run history</h1>
 <p class="meta">{snapshot["run_total"]} runs recorded across
-{len(snapshot["data_repositories"])} data repositories in named graph
+{len(snapshot["data_repositories"])} datasets in named graph
 <code>{cd.esc(history_settings["graph"])}</code>.
 Finished and Duration are <code>ex:finishedAt</code> and <code>ex:durationSeconds</code>;
-&Delta; is the change against the previous run of the same file in the same data repository.
+&Delta; is the change against the previous run of the same file in the same dataset.
 History is trimmed to the last {history_settings["keep_timings"]} timing(s) per SHACL file, with
 <code>sh:result</code> nodes kept on the newest {history_settings["keep_results"]} only.
 The run marked under Shown is the one the dashboard is built from
 ({"latest recorded" if not snapshot["as_of"] else f'latest at or before {cd.esc(snapshot["as_of"])}'}).</p>
 {page_nav}
 <div class="table-wrap"><table class="compact">
-<thead><tr><th>Data repository</th><th class="profile">SHACL file</th><th>Finished</th>
+<thead><tr><th>Dataset</th><th class="profile">SHACL file report</th><th>Finished</th>
 <th class="num">Duration</th><th class="num">&Delta;</th><th class="num">HTTP</th>
 <th class="num">Results</th><th>Outcome</th><th class="num">Shown</th></tr></thead>
 <tbody>{"".join(chunk) if chunk else '<tr><td colspan="9">No runs recorded.</td></tr>'}</tbody>
@@ -235,7 +235,7 @@ def comparison_note(snapshot: dict, runs_page: Path) -> str:
     ]
     retention = (
         f'History keeps the last {history["keep_timings"]} timing(s) per SHACL file '
-        f'per data repository and the results of the newest {history["keep_results"]}.'
+        f'per dataset and the results of the newest {history["keep_results"]}.'
     )
     if not compared:
         return f"{retention} No previous run to compare against yet."
@@ -271,7 +271,7 @@ def source_note(snapshot: dict, runs_page: Path, unmatched: set[tuple[str, str]]
         f"({repo_bits}), each using named graph "
         f"<code>{cd.esc(history['graph'])}</code> — "
         f"{snapshot['run_total']} runs recorded, one {scope} per "
-        f"(data repository, SHACL file) pair "
+        f"(dataset, SHACL file) pair "
         f'(<a href="{cd.esc(cd.rel(ROOT, runs_page))}">run history</a>). <br>\n'
     )
     note += comparison_note(snapshot, runs_page)

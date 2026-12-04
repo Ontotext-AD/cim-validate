@@ -460,3 +460,6 @@ validation-files/relicapgrid/SteadyStateInstruction-AP-Con-Simple-SHACL/timing.t
 validation-files/relicapgrid/SteadyStateInstruction-AP-Con-Simple-SHACL/validation-report.ttl
 batch-files.log
 .github/workflows/dashboard-orig.yml
+
+# Cached family descriptions fetched from GitHub at build time (landing.cache_dir)
+/.cache/
