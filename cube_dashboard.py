@@ -341,6 +341,11 @@ def shell(title: str, body: str, out_dir: Path) -> str:
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{esc(title)}</title>
 {head_links(out_dir)}
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{esc(css_href(out_dir))}">
+{favicon_links(out_dir)}
 </head>
 <body{body_class}>{body}{TABLE_SCRIPT if "<table" in body else ""}{SORT_SCRIPT if "data-rows" in body else ""}</body>
 </html>
