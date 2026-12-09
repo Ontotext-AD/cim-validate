@@ -360,11 +360,12 @@ python3 gdb_source.py                                         # just list the ru
 A dashboard shows one state of the world, so the cube is built from the
 **latest run per SHACL file** (or the latest at or before `--as-of`). The
 landing frontmatter names the source repository and graph and links to
-`dashboard/runs/index.html`, which lists every recorded run with its
-`ex:finishedAt`, `ex:durationSeconds`, HTTP status, result count, outcome, the
-change in run time against the previous run, and whether it is the run the
-pages were built from. Each file there links to a GraphDB SPARQL query over its
-own runs.
+`dashboard/runs/index.html`. That page has two tables, with quick links to both:
+the latest run of every SHACL file in every dataset (the runs the pages were
+built from) with its `ex:finishedAt`, `ex:durationSeconds`, the change in run
+time against the previous run, HTTP status, result count and outcome; and the
+run before each of them (timing, HTTP status and outcome — older runs keep no
+results). Each file links to a GraphDB SPARQL query over its own runs.
 
 ### History retention
 

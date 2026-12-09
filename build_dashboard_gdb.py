@@ -157,10 +157,22 @@ def delta_cell(record: dict) -> str:
     )
 
 
+def run_outcome(record: dict) -> str:
+    return (
+        "Execution error" if record["execution_error"]
+        else "Conforms" if record["conforms"]
+        else "Truncated" if record["truncated"]
+        else "Violations"
+    )
+
+
 def write_run_history(snapshot: dict, dash_dir: Path, index_path: Path) -> Path:
-    """Page listing every run in every data repository, marking the cube's pick."""
+    """Page with two tables: the latest run of every SHACL file in every dataset
+    (the runs the dashboard is built from) and the run before each of them."""
     history_settings = snapshot["history_settings"]
-    rows = []
+    latest_rows: list[str] = []
+    previous_rows: list[str] = []
+    older = 0
     for data_repo in snapshot["data_repositories"]:
         data_repo_id = data_repo["id"]
         by_file = snapshot["by_data_repo"].get(data_repo_id) or {}
@@ -170,60 +182,80 @@ def write_run_history(snapshot: dict, dash_dir: Path, index_path: Path) -> Path:
             "graph": history_settings["graph"],
         }
         for shacl_file in sorted(by_file):
-            chosen = snapshot["selected"].get((data_repo_id, shacl_file))
-            for record in by_file[shacl_file]:
-                is_chosen = record is chosen
-                state = (
-                    "Execution error" if record["execution_error"]
-                    else "Conforms" if record["conforms"]
-                    else "Truncated" if record["truncated"]
-                    else "Violations"
-                )
-                rows.append(
-                    "<tr>"
-                    f"<td>{cd.esc(data_repo.get('title') or data_repo_id)}</td>"
-                    f'<td class="profile">'
-                    f'<a href="{cd.esc(gs.run_href(history, shacl_file))}" target="_blank"'
-                    f' rel="noopener">{cd.brk(shacl_file)}</a></td>'
+            runs = by_file[shacl_file]  # newest first; runs[0] is the one the cube uses
+            older += max(len(runs) - 2, 0)
+            dataset = f"<td>{cd.esc(data_repo.get('title') or data_repo_id)}</td>"
+            link = (
+                f'<td class="profile"><a href="{cd.esc(gs.run_href(history, shacl_file))}"'
+                f' target="_blank" rel="noopener">{cd.brk(shacl_file)}</a></td>'
+            )
+
+            def common(record: dict) -> str:
+                return (
                     f'<td>{cd.esc(record["finished_at"] or "unknown")}</td>'
                     f'<td class="num">{cd.esc(cd.ct.format_duration(record["duration"]))}</td>'
-                    f"{delta_cell(record)}"
-                    f'<td class="num">{cd.esc(record["http_status"] or "")}</td>'
-                    f'<td class="num">{len(record["results"]) or ""}</td>'
-                    f"<td>{cd.esc(state)}</td>"
-                    f'<td class="num">{"&#9679;" if is_chosen else ""}</td>'
-                    "</tr>"
+                )
+
+            latest = runs[0]
+            latest_rows.append(
+                f"<tr>{dataset}{link}{common(latest)}{delta_cell(latest)}"
+                f'<td class="num">{cd.esc(latest["http_status"] or "")}</td>'
+                f'<td class="num">{len(latest["results"]) or ""}</td>'
+                f"<td>{cd.esc(run_outcome(latest))}</td></tr>"
+            )
+            if len(runs) > 1:
+                # Older runs keep timing + status but no sh:result nodes, so no Results column.
+                previous = runs[1]
+                previous_rows.append(
+                    f"<tr>{dataset}{link}{common(previous)}"
+                    f'<td class="num">{cd.esc(previous["http_status"] or "")}</td>'
+                    f"<td>{cd.esc(run_outcome(previous))}</td></tr>"
                 )
     path = dash_dir / "runs" / "index.html"
-    chunks = [
-        rows[offset:offset + cd.PAGE_SIZE]
-        for offset in range(0, max(len(rows), 1), cd.PAGE_SIZE)
-    ]
-    for page_number, chunk in enumerate(chunks, 1):
-        page_path = path if page_number == 1 else path.parent / f"p{page_number}.html"
-        page_nav = cd.pager(len(chunks), page_number)
-        body = f"""
-<p class="crumb">{cd.crumb([(cd.BREADCRUMB_ROOT, index_path)], page_path.parent, "Run history")}</p>
-<h1>Validation run history</h1>
-<p class="meta">{snapshot["run_total"]} runs recorded across
-{len(snapshot["data_repositories"])} datasets in named graph
-<code>{cd.esc(history_settings["graph"])}</code>.
-Finished and Duration are <code>ex:finishedAt</code> and <code>ex:durationSeconds</code>;
-&Delta; is the change against the previous run of the same file in the same dataset.
-History is trimmed to the last {history_settings["keep_timings"]} timing(s) per SHACL file, with
-<code>sh:result</code> nodes kept on the newest {history_settings["keep_results"]} only.
-The run marked under Shown is the one the dashboard is built from
-({"latest recorded" if not snapshot["as_of"] else f'latest at or before {cd.esc(snapshot["as_of"])}'}).</p>
-{page_nav}
-<div class="table-wrap"><table class="compact">
-<thead><tr><th>Dataset</th><th class="profile">SHACL file report</th><th>Finished</th>
-<th class="num">Duration</th><th class="num">&Delta;</th><th class="num">HTTP</th>
-<th class="num">Results</th><th>Outcome</th><th class="num">Shown</th></tr></thead>
-<tbody>{"".join(chunk) if chunk else '<tr><td colspan="9">No runs recorded.</td></tr>'}</tbody>
+    as_of = snapshot["as_of"]
+    latest_text = "latest recorded" if not as_of else f"latest at or before {cd.esc(as_of)}"
+    header = cd.page_header(
+        path.parent,
+        "runs",
+        "Validation runs",
+        "Run history",
+        f'{snapshot["run_total"]} runs recorded across '
+        f'{len(snapshot["data_repositories"])} datasets in named graph '
+        f'<code>{cd.esc(history_settings["graph"])}</code>.',
+        "Finished and Duration are <code>ex:finishedAt</code> and <code>ex:durationSeconds</code>; "
+        "&Delta; is the change against the previous run of the same file in the same dataset. "
+        f'History is trimmed to the last {history_settings["keep_timings"]} timing(s) per SHACL file, with '
+        f'<code>sh:result</code> nodes kept on the newest {history_settings["keep_results"]} only, '
+        "so the previous run has no Results.",
+        cta=(
+            f'<a class="lp-button" href="#latest-run">Latest run ({len(latest_rows)})</a>'
+            f'<a class="lp-button ghost" href="#previous-run">Previous run ({len(previous_rows)})</a>'
+        ),
+    )
+    file_header = '<th>Dataset</th><th class="profile">SHACL file (query in GraphDB)</th><th>Finished</th><th class="num">Duration</th>'
+    empty = lambda columns: f'<tr><td colspan="{columns}">No runs recorded.</td></tr>'
+    extra_older = (
+        f" {older} older retained run(s) are not listed." if older else ""
+    )
+    body = f"""
+{header}
+<p class="crumb">{cd.crumb([(cd.BREADCRUMB_ROOT, index_path)], path.parent, "Run history")}</p>
+<h2 id="latest-run">Latest run</h2>
+<p class="note">The newest run of every SHACL file in every dataset ({latest_text}): the runs the dashboard is built from.
+<a href="#previous-run">Jump to the previous run</a>.</p>
+<div class="table-wrap fit"><table class="compact fit">
+<thead><tr>{file_header}<th class="num">&Delta;</th><th class="num">HTTP</th><th class="num">Results</th><th>Outcome</th></tr></thead>
+<tbody>{"".join(latest_rows) or empty(8)}</tbody>
 </table></div>
-{page_nav}
+<h2 id="previous-run">Previous run</h2>
+<p class="note">The run before each latest run (files with a single recorded run are not listed).{extra_older}
+<a href="#latest-run">Back to the latest run</a>.</p>
+<div class="table-wrap fit"><table class="compact fit">
+<thead><tr>{file_header}<th class="num">HTTP</th><th>Outcome</th></tr></thead>
+<tbody>{"".join(previous_rows) or empty(6)}</tbody>
+</table></div>
 """
-        cd.write(page_path, "Validation run history", body)
+    cd.write(path, "Validation run history", body)
     return path
 
 
