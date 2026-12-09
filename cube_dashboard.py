@@ -25,6 +25,7 @@ DASH = ROOT / "dashboard"
 ROOT_NAME = "GraphDB CIM Validate"
 # Label of the first breadcrumb item (links back to the landing page / root).
 BREADCRUMB_ROOT = "Home"
+GITHUB_URL = "https://github.com/Ontotext-AD/cim-validate"
 INDEX = ROOT / "index.html"
 PAGE_SIZE = 1500
 METRICS = (
@@ -37,6 +38,14 @@ VALIDATION_METRICS = (
 # Every shape is in exactly one of these four buckets; they add up to t_count.
 SHAPE_BUCKETS = ("dv_count", "dw_count", "g_count", "nv_count")
 EXECUTION_ERROR_TILE_LEVELS = ("global", "repository", "family")
+# Hero kicker of a scope's own page, by cube level.
+SCOPE_KICKER = {
+    "global": "All datasets",
+    "repository": "Dataset",
+    "family": "Profile family",
+    "profile": "Ontology profile",
+    "file": "SHACL file",
+}
 METRIC_LABEL = {
     "time_sum": "Time total",
     "time_max": "Time max",
@@ -54,6 +63,7 @@ ICON = {
     "Warning": '<span class="icon warning" title="sh:Warning">&#9888;</span>',
     "Good": '<span class="icon good" title="good shape">&#128994;</span>',
     "NotValidated": '<span class="icon notvalidated" title="not validated">&#9675;</span>',
+    "ExecutionError": '<span class="icon execution" title="validation execution error">&#9760;</span>',
 }
 SHAPE_TYPE = re.compile(r"\b(?:a|rdf:type)\s+sh:(PropertyShape|NodeShape)\b")
 SEVERITY = re.compile(r"\bsh:severity\s+sh:(Violation|Warning|Info)\b")
@@ -210,10 +220,11 @@ SORT_SCRIPT = """
     if (!disp) return "";
     return '<a href="' + esc(hrefFor(row, metric)) + '">' + esc(disp) + "</a>";
   }
+  var timed = table.getAttribute("data-timing") !== "0";
   function rowHtml(row) {
     return '<tr><td class="profile"><a href="' + esc(row[1]) + '">' + brk(row[0]) + "</a></td>"
-      + '<td class="dur">' + cellHtml(row, "time_sum") + "</td>"
-      + '<td class="dur">' + cellHtml(row, "time_max") + "</td>"
+      + (timed ? '<td class="dur">' + cellHtml(row, "time_sum") + "</td>"
+        + '<td class="dur">' + cellHtml(row, "time_max") + "</td>" : "")
       + COUNTS.map(function (metric) {
           return '<td class="num cell">' + cellHtml(row, metric) + "</td>";
         }).join("")
@@ -256,7 +267,7 @@ SORT_SCRIPT = """
     var pages = Math.max(1, Math.ceil(sorted.length / size));
     var page = Math.min(state.page, pages);
     tbody.innerHTML = sorted.slice((page - 1) * size, page * size).map(rowHtml).join("")
-      || '<tr><td colspan="10">No lower-level records.</td></tr>';
+      || '<tr><td colspan="' + (timed ? 10 : 8) + '">No lower-level records.</td></tr>';
     var nav = "";
     if (pages > 1) {
       var links = [];
@@ -350,6 +361,79 @@ def shell(title: str, body: str, out_dir: Path) -> str:
 <body{body_class}>{body}{TABLE_SCRIPT if "<table" in body else ""}{SORT_SCRIPT if "data-rows" in body else ""}</body>
 </html>
 """
+
+
+def site_banner(out_dir: Path, active: str | None = None, on_landing: bool = False) -> str:
+    """The brand + top menu shared by the landing page and the menu's pages.
+
+    ``active`` is ``"runs"`` or ``"execution_err"`` on those two pages (their
+    link is marked ``aria-current="page"`` and drawn bold); ``on_landing`` keeps
+    the section links as bare in-page anchors, every other page links back to
+    ``index.html#<section>``.
+    """
+    index = rel(out_dir, INDEX)
+
+    def section(anchor: str, label: str) -> str:
+        href = f"#{anchor}" if on_landing else f"{index}#{anchor}"
+        return f'<a href="{esc(href)}">{esc(label)}</a>'
+
+    def page(key: str, target: Path, label: str) -> str:
+        current = ' aria-current="page"' if active == key else ""
+        return (
+            f'<a class="lp-nav-page" href="{esc(rel(out_dir, target))}"{current} '
+            f'title="Opens the {esc(label)} page">{esc(label)}</a>'
+        )
+
+    favicon = esc(rel(out_dir, ROOT / "favicon" / "favicon.svg"))
+    return f"""<header class="lp-banner">
+  <a class="lp-brand" href="{esc(index)}">
+    <img src="{favicon}" alt="Graphwise" width="28" height="28">
+    <span class="lp-brand-text">
+      <span class="lp-brand-name">GraphDB CIM Grid Validator</span>
+      <span class="lp-brand-sub">CIM/CGMES conformance checks</span>
+    </span>
+  </a>
+  <!-- Sections of the landing page first, in page order (top to bottom); then
+       other pages (document icon); then the source repository (external-link icon). -->
+  <nav class="lp-nav" aria-label="Site">
+    {section("repositories", "Datasets")}
+    {section("families", "Profiles")}
+    {section("validation-stats", "Validation statistics")}
+    <span class="lp-nav-sep" aria-hidden="true"></span>
+    {page("runs", DASH / "runs" / "index.html", "Run history")}
+    {page("execution_err", DASH / "all" / "m" / "execution_err" / "index.html", METRIC_LABEL["execution_err"])}
+    <a class="lp-nav-ext" href="{GITHUB_URL}" target="_blank" rel="noopener"
+       title="Source repository on GitHub (opens in a new tab)">GitHub<span class="lp-sr"> (opens in a new tab)</span></a>
+  </nav>
+</header>"""
+
+
+def page_header(
+    out_dir: Path,
+    active: str | None,
+    kicker: str,
+    title: str,
+    lead: str,
+    note: str = "",
+    cta: str = "",
+    crumb_html: str = "",
+) -> str:
+    """Banner + ``hero`` block (kicker, title, lead) in the landing page's style.
+
+    Wrapped in ``.landing`` so the landing CSS applies to the header only; the
+    page's own content below it keeps the drill-down styling.
+    """
+    return f"""<div class="landing">
+{site_banner(out_dir, active)}
+<section class="lp-hero">
+  <p class="lp-kicker">{esc(kicker)}</p>
+{f'  <p class="crumb">{crumb_html}</p>' if crumb_html else ""}
+  <h1 class="lp-title">{esc(title)}</h1>
+{f'  <p class="lp-lead">{lead}</p>' if lead else ""}
+{f'  <p class="lp-lead">{note}</p>' if note else ""}
+{f'  <p class="lp-cta">{cta}</p>' if cta else ""}
+</section>
+</div>"""
 
 
 def write(path: Path, title: str, body: str) -> str:
@@ -735,11 +819,13 @@ def assert_rollups(parent: dict, path: str = "all") -> None:
 
 
 def crumb(items: list[tuple[str, Path]], out_dir: Path, current: str) -> str:
+    """Breadcrumb trail; an empty ``current`` leaves the page itself off the end."""
     links = [
         f'<a href="{esc(rel(out_dir, target))}">{esc(label)}</a>'
         for label, target in items
     ]
-    links.append(esc(current))
+    if current:
+        links.append(esc(current))
     return " · ".join(links)
 
 
@@ -774,19 +860,33 @@ def cell(child: dict, metric: str, out_dir: Path) -> str:
     return f'<a href="{esc(metric_href(child, metric, out_dir))}">{esc(display)}</a>'
 
 
-def _tile_href(scope: dict, metric: str, out_dir: Path) -> str:
-    return f"#sort={metric}" if scope.get("children") else rel(out_dir, scope["page"])
+def _stat_card(label: str, value: str, column: int) -> str:
+    """One small card of the landing page's statistics grid.
 
-
-def _stat_card(label: str, value: str, href: str, column: int, extra: str = "") -> str:
-    """One small card of the landing page's two-row statistics grid.
-
-    ``column`` (1-6) is the theme column it sits in, so row 2 aligns under row 1.
+    ``column`` (1-5) is the theme column it sits in, so row 2 aligns under row 1.
+    The number is plain text: the table below has its own sort arrows.
     """
-    linked = f'<a href="{esc(href)}">{esc(value)}</a>' if value and value != "—" else esc(value)
     return (
-        f'<div class="stat stat-col-{column}"{extra}><span>{esc(label)}</span>'
-        f"<strong>{linked}</strong></div>"
+        f'<div class="stat stat-col-{column}"><span>{esc(label)}</span>'
+        f"<strong>{esc(value)}</strong></div>"
+    )
+
+
+def execution_errors_link(scope: dict, out_dir: Path) -> str:
+    """The one statistic that leads to another page, set apart from the cards.
+
+    Drawn as a dashed link row with an arrow icon (``.stats-link``) so it reads
+    as navigation, not as a number to sort by. Empty when there is nothing to open.
+    """
+    if scope.get("level") not in EXECUTION_ERROR_TILE_LEVELS or not scope.get("execution_err"):
+        return ""
+    href = rel(out_dir, scope["metric_dir"] / "execution_err" / "index.html")
+    label = METRIC_LABEL["execution_err"]
+    return (
+        f'<a class="stats-link" href="{esc(href)}" title="Opens the {esc(label)} page">'
+        f'<span class="stats-link-label">{ICON["ExecutionError"]} {esc(label)}: '
+        f'<strong>{esc(metric_value("execution_err", scope.get("execution_err")))}</strong></span>'
+        f'<span class="stats-link-go">Open the list</span></a>'
     )
 
 
@@ -794,78 +894,59 @@ def summary_cards(scope: dict, out_dir: Path) -> str:
     """The landing page's statistics as small cards in two aligned rows.
 
     Columns are themes: 1 time, 2 errors, 3 warnings, 4 not validated (row 1
-    only), 5 execution errors (row 1 only), 6 total shapes / good shapes. Row 1
-    holds the totals (runs, findings, shapes); row 2 the matching distinct-shape
-    or maximum measure. Every card links where the one-block tiles of ``summary_tiles`` do.
+    only), 5 total shapes / good shapes. Row 1 holds the totals (runs,
+    findings, shapes); row 2 the matching distinct-shape or maximum measure.
+    The numbers are not links; validation execution errors, which open their
+    own page, follow the cards as a separate link (``execution_errors_link``).
     """
     def card(metric: str, column: int, label: str | None = None) -> str:
         return _stat_card(
             label or METRIC_LABEL[metric],
             metric_value(metric, scope.get(metric)),
-            _tile_href(scope, metric, out_dir),
             column,
         )
 
-    execution = ""
-    if scope.get("level") in EXECUTION_ERROR_TILE_LEVELS:
-        value = metric_value("execution_err", scope.get("execution_err"))
-        href = rel(out_dir, scope["metric_dir"] / "execution_err" / "index.html")
-        execution = _stat_card(METRIC_LABEL["execution_err"], value, href, 5)
     row1 = "".join((
         card("time_sum", 1), card("v_count", 2), card("w_count", 3),
-        card("nv_count", 4), execution, card("t_count", 6),
+        card("nv_count", 4), card("t_count", 5),
     ))
+    # A file is timed as one run, so on its page Time max would repeat Time total:
+    # leave it out (the other cards keep their columns).
     row2 = "".join((
-        card("time_max", 1), card("dv_count", 2), card("dw_count", 3),
-        card("g_count", 6),
+        "" if scope.get("level") == "file" else card("time_max", 1),
+        card("dv_count", 2), card("dw_count", 3), card("g_count", 5),
     ))
     return (
         '<div class="stats-panel stats-rows">'
         f'<div class="stats stats-row stats-row-totals">{row1}</div>'
         f'<div class="stats stats-row stats-row-shapes">{row2}</div>'
+        f"{execution_errors_link(scope, out_dir)}"
         "</div>"
     )
-
-
-def summary_tiles(scope: dict, out_dir: Path) -> str:
-    tiles = []
-    for metric in METRICS:
-        value = metric_value(metric, scope.get(metric))
-        href = f"#sort={metric}" if scope.get("children") else rel(out_dir, scope["page"])
-        linked = (
-            f'<a href="{esc(href)}">{esc(value)}</a>'
-            if value and value != "—" else esc(value)
-        )
-        tiles.append(f'<div class="stat"><span>{esc(METRIC_LABEL[metric])}</span><strong>{linked}</strong></div>')
-    if scope.get("level") in EXECUTION_ERROR_TILE_LEVELS:
-        value = metric_value("execution_err", scope.get("execution_err"))
-        href = scope["metric_dir"] / "execution_err" / "index.html"
-        linked = (
-            f'<a href="{esc(rel(out_dir, href))}">{esc(value)}</a>'
-            if value else ""
-        )
-        tiles.append(
-            f'<div class="stat"><span>{esc(METRIC_LABEL["execution_err"])}</span>'
-            f"<strong>{linked}</strong></div>"
-        )
-    return f'<div class="stats-panel"><div class="stats">{"".join(tiles)}</div></div>'
 
 
 # Columns of an aggregation table: name, 2 timing, 4 error/warning, good,
 # not validated, total. Also the colspan of its "No lower-level records." row.
 TABLE_COLUMNS = 10
+# The same without the 2 timing columns (a SHACL file's table lists its shapes,
+# which have no timing of their own).
+TABLE_COLUMNS_UNTIMED = TABLE_COLUMNS - 2
 
 
 def cube_table(scope: dict, children: list[dict], out_dir: Path, first_label: str) -> str:
+    timed = scope.get("level") != "file"
     rows = []
     for child in children:
         name = f'<a href="{esc(rel(out_dir, child["page"]))}">{brk(child["name"])}</a>'
+        timing_cells = (
+            f'<td class="dur">{cell(child, "time_sum", out_dir)}</td>\n'
+            f'<td class="dur">{cell(child, "time_max", out_dir)}</td>\n'
+            if timed else ""
+        )
         rows.append(
             f"""<tr>
 <td class="profile">{name}</td>
-<td class="dur">{cell(child, "time_sum", out_dir)}</td>
-<td class="dur">{cell(child, "time_max", out_dir)}</td>
-<td class="num cell">{cell(child, "v_count", out_dir)}</td>
+{timing_cells}<td class="num cell">{cell(child, "v_count", out_dir)}</td>
 <td class="num cell">{cell(child, "dv_count", out_dir)}</td>
 <td class="num cell">{cell(child, "w_count", out_dir)}</td>
 <td class="num cell">{cell(child, "dw_count", out_dir)}</td>
@@ -878,31 +959,39 @@ def cube_table(scope: dict, children: list[dict], out_dir: Path, first_label: st
         f' data-rows="{esc(rel(out_dir, scope["rows_json"]))}" data-page-size="{PAGE_SIZE}"'
         if scope.get("children") else ""
     )
+    if not timed:
+        sortable += ' data-timing="0"'
+    columns = TABLE_COLUMNS if timed else TABLE_COLUMNS_UNTIMED
+    timing_group = '<colgroup span="2"></colgroup>' if timed else ""
+    timing_head = (
+        '<th class="num sortable" colspan="2" data-sort="time_sum">Timing</th>\n' if timed else ""
+    )
+    timing_sub = (
+        '<th class="num sortable" data-sort="time_sum">Sum</th>\n'
+        '<th class="num sortable" data-sort="time_max">Max</th>\n' if timed else ""
+    )
     return f"""<div class="table-wrap">
 <table class="family-table compact"{sortable}>
-<colgroup></colgroup><colgroup span="2"></colgroup>
+<colgroup></colgroup>{timing_group}
 <colgroup class="errors" span="2"></colgroup>
 <colgroup class="warnings" span="2"></colgroup>
 <thead>
 <tr>
 <th class="profile sortable" rowspan="2" data-sort="name">{esc(first_label)}</th>
-<th class="num sortable" colspan="2" data-sort="time_sum">Timing</th>
-<th class="num group-err sortable" colspan="2" data-sort="v_count">{ICON["Violation"]} Errors</th>
+{timing_head}<th class="num group-err sortable" colspan="2" data-sort="v_count">{ICON["Violation"]} Errors</th>
 <th class="num group-warn sortable" colspan="2" data-sort="w_count">{ICON["Warning"]} Warnings</th>
 <th class="num sortable" rowspan="2" data-sort="g_count">{ICON["Good"]} Good</th>
 <th class="num sortable" rowspan="2" data-sort="nv_count">{ICON["NotValidated"]} Not<br>validated</th>
 <th class="num sortable" rowspan="2" data-sort="t_count">Total</th>
 </tr>
 <tr>
-<th class="num sortable" data-sort="time_sum">Sum</th>
-<th class="num sortable" data-sort="time_max">Max</th>
-<th class="num group-err sortable" data-sort="v_count">Total</th>
+{timing_sub}<th class="num group-err sortable" data-sort="v_count">Total</th>
 <th class="num group-err sortable" data-sort="dv_count">Distinct</th>
 <th class="num group-warn sortable" data-sort="w_count">Total</th>
 <th class="num group-warn sortable" data-sort="dw_count">Distinct</th>
 </tr>
 </thead>
-<tbody>{"".join(rows) if rows else f'<tr><td colspan="{TABLE_COLUMNS}">No lower-level records.</td></tr>'}</tbody>
+<tbody>{"".join(rows) if rows else f'<tr><td colspan="{columns}">No lower-level records.</td></tr>'}</tbody>
 </table></div>"""
 
 
@@ -990,11 +1079,18 @@ def write_execution_error_page(
         )
     # The root scope has no ancestors: its own crumb is the breadcrumb start.
     scope_crumb = scope["name"] if breadcrumbs else BREADCRUMB_ROOT
+    is_root = not breadcrumbs
+    header = page_header(
+        path.parent,
+        "execution_err" if is_root else None,
+        "All datasets" if is_root else scope["name"],
+        METRIC_LABEL["execution_err"],
+        f"{len(runs)} validation runs returned non-empty error text instead of a SHACL validation report.",
+    )
     body = f"""
+{header}
 <p class="crumb">{crumb(breadcrumbs + [(scope_crumb, scope["page"])], path.parent, METRIC_LABEL["execution_err"])}</p>
-<h1>{esc(scope["name"])} · {esc(METRIC_LABEL["execution_err"])}</h1>
-<p class="meta">{len(runs)} validation runs returned non-empty error text instead of a SHACL validation report.</p>
-<div class="table-wrap"><table>
+<div class="table-wrap fit"><table class="fit">
 <thead><tr><th>Dataset</th><th>Family</th><th>Ontology profile</th><th>SHACL file / response</th><th class="num">HTTP</th><th>Error</th></tr></thead>
 <tbody>{"".join(rows)}</tbody>
 </table></div>
@@ -1030,11 +1126,22 @@ def write_scope_pages(
                 landing(scope, chunk, page_nav, page_path.parent), encoding="utf-8"
             )
             continue
+        header = page_header(
+            page_path.parent, None, SCOPE_KICKER.get(scope.get("level"), "SHACL cube"),
+            scope["name"], meta,
+            # A SHACL file's own name is already the title: its trail stops at the profile.
+            crumb_html=crumb(
+                breadcrumbs, page_path.parent, "" if scope.get("level") == "file" else scope["name"]
+            ),
+        )
+        # Same hero and statistics cards as the landing page; both need ``.landing`` for their CSS.
+        stats = (
+            f'<div class="landing">{summary_cards(scope, page_path.parent)}</div>'
+            if page_number == 1 else ""
+        )
         base_body = f"""
-<p class="crumb">{crumb(breadcrumbs, page_path.parent, scope["name"])}</p>
-<h1>{esc(scope["name"])}</h1>
-<p class="meta">{meta}</p>
-{summary_tiles(scope, page_path.parent) if page_number == 1 else ""}
+{header}
+{stats}
 {page_nav}
 {cube_table(scope, chunk, page_path.parent, first_label)}
 {page_nav}
@@ -1412,6 +1519,7 @@ def make_landing(
         table = cube_table(scope, chunk, out_dir, "Dataset")
         parts = {
             "head": head_links(out_dir),
+            "banner": site_banner(out_dir, on_landing=True),
             "repository-cards": lc.repository_cards(
                 cube, data_repos, ctx, limit, rel(out_dir, all_page)
             ),
@@ -1542,17 +1650,11 @@ def build(
                 )
                 file_crumbs = profile_crumbs + [(profile["name"], profile["page"])]
                 for shacl_file in profile["children"]:
-                    file_href = dc.github_blob(
-                        shacl_file["repo"], shacl_file["shacl_subpath"]
-                    )
                     write_scope_pages(
                         shacl_file,
                         file_crumbs,
                         "Individual shape",
-                        f'SHACL file <a href="{esc(file_href)}" target="_blank" '
-                        f'rel="noopener">{esc(shacl_file["shacl_file"])}</a>. '
-                        "GraphDB times the file as a whole, not its individual shapes, "
-                        "so shape rows carry no timing.",
+                        "",
                     )
                     shape_crumbs = file_crumbs + [(shacl_file["name"], shacl_file["page"])]
                     for leaf in shacl_file["children"]:

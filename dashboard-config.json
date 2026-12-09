@@ -8,7 +8,7 @@
       "graphdb_sparql": "https://cim.ontotext.com/graphdb/repositories/relicapgrid",
       "instance_github_repository": "entsoe/relicapgrid",
       "order": 10,
-      "summary": "ReliCapGrid (Reliability + Capacity): test models using CGMES and Network Code CIM profiles.",
+      "summary": "ReliCapGrid (Reliability + Capacity) test models provided by ENTSO-E, validated against the CGMES and NCP profile families.",
       "tags": ["test data", "CGMES", "NCP"]
     },
     {
@@ -19,7 +19,7 @@
       "graphdb_sparql": "https://cim.ontotext.com/graphdb/repositories/realgrid10",
       "instance_github_repository": "entsoe/relicapgrid",
       "order": 20,
-      "summary": "RealGrid test model, scaled ×10, validated against the same application profile shapes.",
+      "summary": "RealGrid test model scaled ×10 to test validation on large data, validated against the CGMES and NCP profile families.",
       "tags": ["test data", "scale test"]
     }
   ],
@@ -65,7 +65,8 @@
           "prof_dirs": [
             "CGMES/PROF"
           ],
-          "profile_overrides": {}
+          "profile_overrides": {},
+          "summary": "SHACL constraints for the CGMES (Common Grid Model Exchange Specification) CIM profiles, such as Equipment, Topology, Steady State Hypothesis, State Variables and Dynamics, plus shared constraints."
         }
       ]
     },
@@ -93,7 +94,8 @@
           "prof_dirs": [
             "NCP/PROF"
           ],
-          "profile_overrides": {}
+          "profile_overrides": {},
+          "summary": "SHACL constraints for the ENTSO-E Network Code profiles (NCP), such as Contingency, Remedial Action, Power Schedule and Security Analysis Result, plus shared constraints."
         }
       ]
     }

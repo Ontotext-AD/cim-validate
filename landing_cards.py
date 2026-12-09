@@ -34,7 +34,7 @@ REQUIRED_MARKERS = (
 )
 # May be left out of the template (then the text is simply not shown), but if
 # present must appear once like the others.
-OPTIONAL_MARKERS = ("meta",)
+OPTIONAL_MARKERS = ("meta", "banner")
 KNOWN_MARKERS = REQUIRED_MARKERS + OPTIONAL_MARKERS
 BODY_CLASSES = ("level-zero", "landing")
 
@@ -125,36 +125,34 @@ def _count(scope: dict, key: str) -> int:
 
 
 def status_pills(scope: dict, ctx: Ctx, execution_href: str = "") -> str:
-    """Errors / warnings / good / not validated (and execution errors); zero counts are omitted."""
-    errors, warnings = _count(scope, "v_count"), _count(scope, "w_count")
-    good, total = _count(scope, "g_count"), _count(scope, "t_count")
-    not_validated = _count(scope, "nv_count")
+    """Errors / good / execution errors (left) and warnings / not validated (right).
 
+    Every result is always shown, a zero included, so all cards look the same.
+    """
     def pill(css: str, label: str, icon: str, value: int) -> str:
+        zero = " zero" if not value else ""
         return (
-            f'<li class="lp-pill {css}">{ctx.icons[icon]}'
+            f'<li class="lp-pill {css}{zero}">{ctx.icons[icon]}'
             f"<span>{label}</span> <strong>{value}</strong></li>"
         )
 
-    # Two fixed columns: errors / good / execution errors on the left,
-    # warnings / not validated on the right. Zero counts are omitted.
-    left, right = [], []
-    if errors:
-        left.append(pill("violation", "Errors", "Violation", errors))
-    if good:
-        left.append(pill("good", "Good", "Good", good))
-    if not total:
-        left.append('<li class="lp-pill muted"><span>No shapes validated</span></li>')
     exec_errors = _count(scope, "execution_err")
-    if exec_errors:
-        value = f"<strong>{exec_errors}</strong>"
-        if execution_href:
-            value = f'<a href="{ctx.esc(execution_href)}">{value}</a>'
-        left.append(f'<li class="lp-pill exec"><span>Execution errors</span> {value}</li>')
-    if warnings:
-        right.append(pill("warning", "Warnings", "Warning", warnings))
-    if not_validated:
-        right.append(pill("notvalidated", "Not validated", "NotValidated", not_validated))
+    value = f"<strong>{exec_errors}</strong>"
+    if exec_errors and execution_href:
+        value = f'<a href="{ctx.esc(execution_href)}">{value}</a>'
+    execution = (
+        f'<li class="lp-pill exec{" zero" if not exec_errors else ""}">'
+        f'{ctx.icons["ExecutionError"]}<span>Execution errors</span> {value}</li>'
+    )
+    left = [
+        pill("violation", "Errors", "Violation", _count(scope, "v_count")),
+        pill("good", "Good", "Good", _count(scope, "g_count")),
+        execution,
+    ]
+    right = [
+        pill("warning", "Warnings", "Warning", _count(scope, "w_count")),
+        pill("notvalidated", "Not validated", "NotValidated", _count(scope, "nv_count")),
+    ]
     columns = "".join(
         f'<ul class="lp-status-col">{"".join(items)}</ul>' for items in (left, right)
     )
@@ -230,9 +228,10 @@ def repository_cards(
 ) -> str:
     """One card per configured GraphDB data repository, in ``order`` order.
 
-    With ``limit`` > 0 and ``more_href`` set, at most ``limit`` cards are shown,
-    always followed by a "See more…" card linking to ``more_href`` (the page
-    that lists every repository). With ``graphdb_links``, a repository
+    With ``limit`` > 0 and ``more_href`` set and MORE than ``limit`` datasets
+    configured, only ``limit`` cards are shown, followed by a "See more…" card
+    linking to ``more_href`` (the page that lists every repository). With
+    ``limit`` datasets or fewer, they are all shown and there is no such card. With ``graphdb_links``, a repository
     configured with ``public_access`` also links to its GraphDB Workbench page.
     """
     nodes = {child["id"]: child for child in cube["children"]}
@@ -240,7 +239,7 @@ def repository_cards(
         (repo for repo in data_repos if not repo["hidden"] and repo["id"] in nodes),
         key=lambda repo: (repo["order"], repo["title"].lower()),
     )
-    with_more = bool(limit) and bool(more_href)
+    with_more = bool(limit) and bool(more_href) and len(ordered) > limit
     shown = ordered[:limit] if with_more else ordered
     cards = []
     for position, repo in enumerate(shown):
@@ -295,23 +294,19 @@ def repository_cards(
 # ── family cards ────────────────────────────────────────────────────────────
 
 def _chip(node: dict, repo_title: str, ctx: Ctx) -> str:
-    errors, warnings, good = _count(node, "v_count"), _count(node, "w_count"), _count(node, "g_count")
-    not_validated = _count(node, "nv_count")
-    stats = []
-    if errors:
-        stats.append(f'{ctx.icons["Violation"]}<span class="lp-sr">Errors</span> {errors}')
-    if warnings:
-        stats.append(f'{ctx.icons["Warning"]}<span class="lp-sr">Warnings</span> {warnings}')
-    if not_validated:
-        stats.append(
-            f'{ctx.icons["NotValidated"]}<span class="lp-sr">Not validated</span> {not_validated}'
+    stats = " ".join(
+        f'{ctx.icons[icon]}<span class="lp-sr">{label}</span> {_count(node, key)}'
+        for key, icon, label in (
+            ("v_count", "Violation", "Errors"),
+            ("w_count", "Warning", "Warnings"),
+            ("g_count", "Good", "Good"),
+            ("nv_count", "NotValidated", "Not validated"),
         )
-    if not stats and good:
-        stats.append(f'{ctx.icons["Good"]}<span class="lp-sr">All shapes good</span>')
+    )
     return (
         f'<li><a class="lp-chip" href="{ctx.esc(ctx.rel(ctx.out_dir, node["page"]))}">'
         f'<span class="lp-chip-name">{ctx.esc(repo_title)}</span>'
-        f'<span class="lp-chip-stat">{" ".join(stats)}</span></a></li>'
+        f'<span class="lp-chip-stat">{stats}</span></a></li>'
     )
 
 

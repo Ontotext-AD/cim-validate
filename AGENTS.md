@@ -140,8 +140,8 @@ fails the build before any output is deleted.
   with a warning. Each card shows a rollup across all data repositories and
   chips (in config order) linking to `dashboard/r/<data-repo>/f/<family>/`.
   Facts: Profiles, SHACL files, Total shapes, Version (no data-repository count).
-- **Validation statistics** — same `summary_tiles()` and `cube_table()` as
-  before; sorting and `rows.json` behaviour unchanged. Cards are plain links;
+- **Validation statistics** — same `summary_cards()` and `cube_table()` as
+  every dataset/family/profile/file page (which also get the landing hero); sorting and `rows.json` behaviour unchanged. Cards are plain links;
   no JavaScript required to read them.
 
 Family-description fetches are cached under `landing.cache_dir` (default
