@@ -5,15 +5,13 @@ and NCP (Network Code Profiles) Application-Profiles shapes. Every validation
 run is recorded in a GraphDB named graph, and the latest run of each SHACL file
 is rendered as a browsable static dashboard.
 
-**[View the dashboard →](https://ontotext-ad.github.io/cim-validate/)**
+**[View the dashboard →](https://cim/ontotext.com/validate/)**
 
 ## Links
 
 - **Shapes** — [`entsoe/CGMES-AP`](https://github.com/entsoe/CGMES-AP) (`CGMES/SHACL`) and [`entsoe/NC-AP`](https://github.com/entsoe/NC-AP) (`NCP/SHACL`).
 - **Data** — [`entsoe/relicapgrid`](https://github.com/entsoe/relicapgrid),
-  loaded into the GraphDB repository
-  [`relicapgrid` on a local GraphDB instance](http://localhost:7200/).
-- **Results** — [dashboard on GitHub Pages](https://ontotext-ad.github.io/cim-validate/), with family matrices, timings, and focus-node drill-down pages.
+  loaded into the GraphDB repository [`relicapgrid`](https://cim.ontotext.com/graphdb/?repositoryId=relicapgrid) and ['RealGridx10](https://cim.ontotext.com/graphdb/?repositoryId=realgrid10).
 
 ## One pipeline
 
@@ -38,7 +36,7 @@ That single script does everything:
 
 ### Validate only part of it
 
-You do not have to validate every profile against every repository. Each option is
+There is a possibility to validate any profile against any repository available. Each option is
 repeatable and takes comma-separated lists; with none, everything is validated.
 
 | Option | Env var | Validates only |
