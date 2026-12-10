@@ -970,8 +970,8 @@ def cube_table(scope: dict, children: list[dict], out_dir: Path, first_label: st
         '<th class="num sortable" data-sort="time_sum">Sum</th>\n'
         '<th class="num sortable" data-sort="time_max">Max</th>\n' if timed else ""
     )
-    return f"""<div class="table-wrap">
-<table class="family-table compact"{sortable}>
+    return f"""<div class="table-wrap fit">
+<table class="family-table compact fit"{sortable}>
 <colgroup></colgroup>{timing_group}
 <colgroup class="errors" span="2"></colgroup>
 <colgroup class="warnings" span="2"></colgroup>

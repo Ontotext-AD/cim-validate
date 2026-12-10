@@ -358,6 +358,9 @@ span.sub { font-weight: 400; color: var(--text-color-secondary); margin-left: .7
    text (auto layout), long cells wrap instead of scrolling the page sideways. */
 .table-wrap.fit { resize: none; overflow: visible; }
 table.fit { width: 100%; table-layout: auto; }
+table.family-table.fit { min-width: 0; }
+table.family-table.fit td.profile { overflow-wrap: anywhere; }
+.table-wrap.fit { min-width: 0; }
 table.fit th, table.fit td { overflow-wrap: break-word; }
 table.fit .execution-error { max-width: none; }
 td.num, th.num { text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
