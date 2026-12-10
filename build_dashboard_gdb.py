@@ -222,11 +222,8 @@ def write_run_history(snapshot: dict, dash_dir: Path, index_path: Path) -> Path:
         f'{snapshot["run_total"]} runs recorded across '
         f'{len(snapshot["data_repositories"])} datasets in named graph '
         f'<code>{cd.esc(history_settings["graph"])}</code>.',
-        "Finished and Duration are <code>ex:finishedAt</code> and <code>ex:durationSeconds</code>; "
         "&Delta; is the change against the previous run of the same file in the same dataset. "
-        f'History is trimmed to the last {history_settings["keep_timings"]} timing(s) per SHACL file, with '
-        f'<code>sh:result</code> nodes kept on the newest {history_settings["keep_results"]} only, '
-        "so the previous run has no Results.",
+        f'History is trimmed to the last {history_settings["keep_timings"]} timing(s) per SHACL file.',
         cta=(
             f'<a class="lp-button" href="#latest-run">Latest run ({len(latest_rows)})</a>'
             f'<a class="lp-button ghost" href="#previous-run">Previous run ({len(previous_rows)})</a>'
