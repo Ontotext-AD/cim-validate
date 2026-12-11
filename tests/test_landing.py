@@ -295,13 +295,13 @@ class CardTests(unittest.TestCase):
         self.assertIn("No shapes validated", shown)
         self.assertNotIn("Not validated", shown)
 
-    def test_family_chip_names_not_validated_instead_of_all_good(self):
-        node = {"page": Path("p"), "v_count": 0, "w_count": 0, "g_count": 1, "nv_count": 4}
+    def test_family_chip_is_a_link_without_result_counts(self):
+        node = {"page": Path("p"), "v_count": 3, "w_count": 0, "g_count": 1, "nv_count": 4}
         chip = lc._chip(node, "R1", CTX)
-        self.assertIn("Not validated</span> 4", chip)
-        self.assertNotIn("All shapes good", chip)
-        good = lc._chip({**node, "nv_count": 0}, "R1", CTX)
-        self.assertIn("All shapes good", good)
+        self.assertIn('class="lp-chip"', chip)
+        self.assertIn("R1", chip)
+        self.assertNotIn("lp-chip-stat", chip)
+        self.assertNotIn("Not validated", chip)
 
     def test_latest_finished_compares_instants_across_offsets_and_z(self):
         runs = {
@@ -329,8 +329,12 @@ class CardTests(unittest.TestCase):
         )
         self.assertNotIn("<script>", out)
         self.assertIn("&lt;script&gt;", out)
-        self.assertIn("<strong>3</strong>", out)  # errors 2 + 1
-        self.assertIn("<strong>4</strong>", out)  # warnings 0 + 4
+        # one shape count for the family (largest dataset count 7), never the sum 13
+        self.assertIn("<dt>Shapes</dt>", out)
+        self.assertIn("7", out)
+        self.assertNotIn("13", out)
+        self.assertNotIn("Total shapes", out)
+        self.assertNotIn("lp-status", out)  # no Errors/Warnings elements on a family card
         self.assertEqual(out.count('class="lp-chip"'), 2)
         self.assertNotIn("Data repositories</dt>", out)  # the count is not a card fact
 
