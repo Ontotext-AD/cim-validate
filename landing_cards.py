@@ -127,11 +127,16 @@ def status_pills(scope: dict, ctx: Ctx, execution_href: str = "") -> str:
     """Errors / good / execution errors (left) and warnings / not validated (right).
 
     Every result is always shown, a zero included, so all cards look the same.
+    Errors, Warnings, Good and Not validated all count SHAPES (``dv_count``,
+    ``dw_count``, ``g_count``, ``nv_count``): each shape is in exactly one of the
+    four, so they add up to the card's total shapes. Execution errors count runs
+    (SHACL files), not shapes, and are not part of that sum; the shapes of such
+    a run are already in Not validated.
     """
-    def pill(css: str, label: str, icon: str, value: int) -> str:
+    def pill(css: str, label: str, icon: str, value: int, hint: str) -> str:
         zero = " zero" if not value else ""
         return (
-            f'<li class="lp-pill {css}{zero}">{ctx.icons[icon]}'
+            f'<li class="lp-pill {css}{zero}" title="{ctx.esc(hint)}">{ctx.icons[icon]}'
             f"<span>{label}</span> <strong>{value}</strong></li>"
         )
 
@@ -144,13 +149,17 @@ def status_pills(scope: dict, ctx: Ctx, execution_href: str = "") -> str:
         f'{ctx.icons["ExecutionError"]}<span>Execution errors</span> {value}</li>'
     )
     left = [
-        pill("violation", "Errors", "Violation", _count(scope, "v_count")),
-        pill("good", "Good", "Good", _count(scope, "g_count")),
+        pill("violation", "Errors", "Violation", _count(scope, "dv_count"),
+             "Shapes with at least one error"),
+        pill("good", "Good", "Good", _count(scope, "g_count"),
+             "Validated shapes with no error and no warning"),
         execution,
     ]
     right = [
-        pill("warning", "Warnings", "Warning", _count(scope, "w_count")),
-        pill("notvalidated", "Not validated", "NotValidated", _count(scope, "nv_count")),
+        pill("warning", "Warnings", "Warning", _count(scope, "dw_count"),
+             "Shapes with a warning and no error"),
+        pill("notvalidated", "Not validated", "NotValidated", _count(scope, "nv_count"),
+             "Shapes whose validation run produced no SHACL report"),
     ]
     columns = "".join(
         f'<ul class="lp-status-col">{"".join(items)}</ul>' for items in (left, right)
