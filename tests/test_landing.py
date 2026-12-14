@@ -5,6 +5,7 @@ takes an injected ``fetch`` callable.
 """
 import sys
 import tempfile
+import re
 import unittest
 from pathlib import Path
 
@@ -271,29 +272,37 @@ def esc(value):
     return html.escape(str(value), quote=True)
 
 
-CTX = lc.Ctx(esc, lambda base, target: str(target), {"Violation": "E", "Warning": "W", "Good": "G", "NotValidated": "N"}, Path("."))
+CTX = lc.Ctx(esc, lambda base, target: str(target), {"Violation": "E", "Warning": "W", "Good": "G", "NotValidated": "N", "ExecutionError": "X"}, Path("."))
 
 
 class CardTests(unittest.TestCase):
-    def test_zero_counts_are_omitted(self):
-        html_out = lc.status_pills({"v_count": 0, "w_count": 3, "g_count": 0, "t_count": 3}, CTX)
-        self.assertIn("Warnings", html_out)
-        self.assertNotIn("Errors", html_out)
-        self.assertNotIn("Good", html_out)
+    def test_every_pill_is_shown_even_when_zero(self):
+        out = lc.status_pills({"dv_count": 0, "dw_count": 3, "g_count": 0, "t_count": 3}, CTX)
+        for label in ("Errors", "Warnings", "Good", "Not validated", "Execution errors"):
+            self.assertIn(f"<span>{label}</span>", out)
+        self.assertIn("<span>Errors</span> <strong>0</strong>", out)
 
-    def test_not_validated_gets_a_pill_only_when_non_zero(self):
-        shown = lc.status_pills({"v_count": 0, "w_count": 0, "g_count": 2, "nv_count": 3, "t_count": 5}, CTX)
-        self.assertIn('lp-pill notvalidated', shown)
-        self.assertIn("<span>Not validated</span> <strong>3</strong>", shown)
-        self.assertNotIn("No shapes validated", shown)
-        hidden = lc.status_pills({"v_count": 0, "w_count": 0, "g_count": 2, "nv_count": 0, "t_count": 2}, CTX)
-        self.assertNotIn("Not validated", hidden)
-        self.assertNotIn("Not validated", lc.status_pills({"g_count": 1, "t_count": 1}, CTX))
+    def test_pills_count_shapes_and_add_up_to_total_shapes(self):
+        # v_count / w_count are focus nodes (many per shape); the pills must use the
+        # per-shape buckets so errors + warnings + good + not validated == t_count.
+        node = {
+            "v_count": 1653, "w_count": 40,
+            "dv_count": 50, "dw_count": 26, "g_count": 13087, "nv_count": 167,
+            "t_count": 13330, "execution_err": 9,
+        }
+        out = lc.status_pills(node, CTX)
+        shown = [int(n) for n in re.findall(r"<strong>(\d+)</strong>", out)]
+        # order: Errors, Good, Execution errors, Warnings, Not validated
+        errors, good, execution, warnings, not_validated = shown
+        self.assertEqual((errors, warnings, good, not_validated), (50, 26, 13087, 167))
+        self.assertEqual(errors + warnings + good + not_validated, node["t_count"])
+        self.assertEqual(execution, 9)  # runs, not shapes: outside the sum
+        self.assertNotIn("1653", out)
 
-    def test_no_shapes_is_stated(self):
-        shown = lc.status_pills({"t_count": 0}, CTX)
-        self.assertIn("No shapes validated", shown)
-        self.assertNotIn("Not validated", shown)
+    def test_execution_errors_link_only_when_non_zero(self):
+        linked = lc.status_pills({"execution_err": 2}, CTX, "e/index.html")
+        self.assertIn('<a href="e/index.html"><strong>2</strong></a>', linked)
+        self.assertNotIn("<a href", lc.status_pills({"execution_err": 0}, CTX, "e/index.html"))
 
     def test_family_chip_is_a_link_without_result_counts(self):
         node = {"page": Path("p"), "v_count": 3, "w_count": 0, "g_count": 1, "nv_count": 4}
