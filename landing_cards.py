@@ -28,13 +28,12 @@ REQUIRED_MARKERS = (
     "head",
     "repository-cards",
     "family-cards",
-    "summary-tiles",
     "validation-table",
     "scripts",
 )
 # May be left out of the template (then the text is simply not shown), but if
 # present must appear once like the others.
-OPTIONAL_MARKERS = ("meta", "banner")
+OPTIONAL_MARKERS = ("meta", "banner", "summary-tiles")
 KNOWN_MARKERS = REQUIRED_MARKERS + OPTIONAL_MARKERS
 BODY_CLASSES = ("level-zero", "landing")
 
@@ -294,19 +293,9 @@ def repository_cards(
 # ── family cards ────────────────────────────────────────────────────────────
 
 def _chip(node: dict, repo_title: str, ctx: Ctx) -> str:
-    stats = " ".join(
-        f'{ctx.icons[icon]}<span class="lp-sr">{label}</span> {_count(node, key)}'
-        for key, icon, label in (
-            ("v_count", "Violation", "Errors"),
-            ("w_count", "Warning", "Warnings"),
-            ("g_count", "Good", "Good"),
-            ("nv_count", "NotValidated", "Not validated"),
-        )
-    )
     return (
         f'<li><a class="lp-chip" href="{ctx.esc(ctx.rel(ctx.out_dir, node["page"]))}">'
-        f'<span class="lp-chip-name">{ctx.esc(repo_title)}</span>'
-        f'<span class="lp-chip-stat">{stats}</span></a></li>'
+        f'<span class="lp-chip-name">{ctx.esc(repo_title)}</span></a></li>'
     )
 
 
@@ -341,7 +330,9 @@ def family_cards(
             for node in cube["children"] if node["id"] == repo_id
             for child in node["children"] if child["id"] == family["id"]
         ]
-        rollup = aggregate([child for _title2, child in per_repo]) if per_repo else {}
+        # The same shapes are validated against every dataset, so a family has one
+        # shape count of its own (the largest per-dataset count), not their sum.
+        shapes = max((_count(child, "t_count") for _title2, child in per_repo), default=0)
         text = (
             card["summary"]
             or descriptions.get((repo["id"], family["id"]), "")
@@ -353,7 +344,7 @@ def family_cards(
         facts = _facts([
             ("Profiles", str(len(family.get("profiles") or []))),
             ("SHACL files", str(len(family.get("sources") or []))),
-            ("Total shapes", str(_count(rollup, "t_count")) if per_repo else ""),
+            ("Shapes", str(shapes) if per_repo else ""),
             ("Version", ctx.esc(card["version"])),
         ])
         folder = dc.family_dir(family)
@@ -372,7 +363,6 @@ def family_cards(
             + (f'<p class="lp-card-text">{ctx.esc(text)}</p>' if text else "")
             + longer
             + _tags(card["tags"], card["release"], ctx)
-            + (status_pills(rollup, ctx) if per_repo else "")
             + facts
             + chips
             + _foot(links, ctx)

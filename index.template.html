@@ -22,7 +22,7 @@
     banner            brand + top menu (generated so every page shares one menu)
     repository-cards  one card per data_repositories[] entry
     family-cards      one card per repositories[].families[] entry
-    summary-tiles     totals for all data repositories
+    summary-tiles     (optional, not used now) totals for all data repositories; add it back above the table to show it
     meta              (optional, not used now) how to read the table + where the numbers came from; add it back as a paragraph to show it
     validation-table  the sortable drill-down table
     scripts           column resize + sorting
@@ -80,7 +80,7 @@
     <div>
       <p class="lp-kicker">Application profiles</p>
       <h2 id="families-title">Profile families</h2>
-      <p class="lp-note">SHACL shape libraries, each validated against every dataset. Totals add up all datasets; the links open each dataset's results.</p>
+      <p class="lp-note">SHACL shape libraries, each validated against every dataset; the links open each dataset's results.</p>
     </div>
   </div>
 <!--@family-cards-->
@@ -94,7 +94,6 @@
       <h2 id="stats-title">Validation statistics</h2>
     </div>
   </div>
-<!--@summary-tiles-->
 <!--@validation-table-->
 </section>
 </main>
